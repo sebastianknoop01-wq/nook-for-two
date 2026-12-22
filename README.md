@@ -1,9 +1,10 @@
 # Nook for Two
 
-A private game lounge for two people: video, voice, both cursors, and 31 games. Static files, no server, no accounts.
+A private game lounge for two people: video, voice, both cursors, and 32 games. Static files, no server, no accounts.
 
 - Run locally: `npm start`, then open http://localhost:4173 in two different browsers.
 - Rule tests: `npm test`. Two-browser tests: `PW=<folder with playwright-core installed> node tests/e2e-core.mjs [url]` and `node tests/e2e-games.mjs [url] [part] [parts]`.
+- Small Hours (3D co-op adventure, `js/hours/`): `node tests/e2e-hours.mjs [url] ribbon|boat|boss|clock`. `tests/hours.test.mjs` has robots that finish every part, as a pair and alone.
 - Block world and big-save tests: `node tests/e2e-blocks.mjs [url]` and `node tests/e2e-save.mjs [url]`. `ONLY=chess,golf` limits `e2e-games`.
 - Controllers: any standard gamepad works in the block world and in every game that uses the arrow keys.
 - On your own: `Look around on your own` on the front page opens every game without a partner, link or camera. In a room you can also play alone until the other person joins. Test: `node tests/e2e-solo.mjs [url] games|join`.
