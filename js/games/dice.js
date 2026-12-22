@@ -24,7 +24,7 @@ const CSS = `.dice{width:100%;height:100%;display:flex;gap:3cqw;align-items:cent
 .dice-sheet button:hover{background:#f2b35b}
 .dice-side{display:flex;flex-direction:column;align-items:center;gap:4cqh}
 .dice-row{display:flex;gap:1.2cqw}
-.dice-die{width:min(8cqw,15cqh);height:min(8cqw,15cqh);flex:none;border:0;border-radius:18%;background:linear-gradient(145deg,#fffaf0,#e6d5b4);box-shadow:0 5px 0 #a8916a,0 8px 14px #0007;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;cursor:pointer;transition:transform .2s}
+.dice-die{width:min(8cqw,15cqh);height:min(8cqw,15cqh);flex:none;border:0;border-radius:18%;background:linear-gradient(145deg,#fffaf0,#e6d5b4);box-shadow:0 5px 0 #a8916a,0 8px 14px #0007;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:min(1cqw,1.8cqh);cursor:pointer;transition:transform .2s}
 .dice-die i{width:70%;height:70%;border-radius:50%;margin:auto}.dice-die i.on{background:#2a2118}
 .dice-die.held{transform:translateY(-14px);outline:4px solid #f2b35b}
 .dice-die.roll{animation:dice-roll .4s}@keyframes dice-roll{50%{transform:rotate(180deg) scale(.8)}}
