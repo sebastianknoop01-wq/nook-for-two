@@ -28,3 +28,7 @@ export default {
 Only changed top-level keys of the state are sent. If a key holds a lot of data, give its object a number `_v` and raise it on every change: the sync then compares that number instead of the contents. The block world keeps each edited chunk in its own `e:x,z` key this way.
 
 `keys()` in `js/kit.js` already listens to a controller (stick or d-pad, A or X or right trigger = act, B = alt). `readPad()` gives raw sticks and buttons.
+
+## One person
+
+`ctx.solo` is the seat of someone playing alone, or null; `api.solo` is true for them. The shell lets them switch seats and follows `state.turn` (0 or 1) by itself, so most games need nothing extra.

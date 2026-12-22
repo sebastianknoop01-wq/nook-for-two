@@ -6,6 +6,7 @@ A private game lounge for two people: video, voice, both cursors, and 31 games. 
 - Rule tests: `npm test`. Two-browser tests: `PW=<folder with playwright-core installed> node tests/e2e-core.mjs [url]` and `node tests/e2e-games.mjs [url] [part] [parts]`.
 - Block world and big-save tests: `node tests/e2e-blocks.mjs [url]` and `node tests/e2e-save.mjs [url]`. `ONLY=chess,golf` limits `e2e-games`.
 - Controllers: any standard gamepad works in the block world and in every game that uses the arrow keys.
+- On your own: `Look around on your own` on the front page opens every game without a partner, link or camera. In a room you can also play alone until the other person joins. Test: `node tests/e2e-solo.mjs [url] games|join`.
 - Add a game: see `docs/GAME-CONTRACT.md`.
 
 Browsers find each other through the public PeerJS service, then talk directly. Progress is saved in both browsers, per room.

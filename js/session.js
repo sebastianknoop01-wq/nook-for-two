@@ -2,7 +2,7 @@
 export const newShared = () => ({rev: 0, seats: {}, names: ['', ''], score: {w: [0, 0], team: 0}, peek: null, game: null, saves: {}, round: 0, recent: []});
 
 export class Session {
-  constructor(shared, registry, rand = Math.random) { this.sh = shared; this.reg = registry; this.rand = rand; this.mod = null; this.modId = null; this.busy = false; }
+  constructor(shared, registry, rand = Math.random) { this.sh = shared; this.reg = registry; this.rand = rand; this.mod = null; this.modId = null; this.busy = false; this.solo = null; }
   // A person keeps their seat for good; a newcomer takes the one that isn't the host's.
   seat(uid, name, hostUid) {
     const s = this.sh.seats;
@@ -14,7 +14,8 @@ export class Session {
     this.sh.names[s[uid]] = String(name || 'Player').slice(0, 16);
     return s[uid];
   }
-  ctx() { return {rand: this.rand, names: this.sh.names, first: this.sh.round % 2}; }
+  // `solo` is the seat being played by someone on their own, or null when two people are here.
+  ctx() { return {solo: this.solo, rand: this.rand, names: this.sh.names, first: this.sh.round % 2}; }
   async ready() {
     const id = this.sh.game?.id;
     if (id && this.modId !== id) { this.mod = await this.reg.load(id); this.modId = id; }
@@ -61,7 +62,7 @@ export class Session {
   settle() {
     const g = this.sh.game, o = g?.state.over;
     if (!o || g.scored) return;
-    g.scored = true;
+    g.scored = true; if (this.solo !== null) return; // practice doesn't touch the score
     if (o.winner === 0 || o.winner === 1) this.sh.score.w[o.winner]++;
     else if (o.winner === 'team') this.sh.score.team++;
   }

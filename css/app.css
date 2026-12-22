@@ -19,6 +19,7 @@ input.text{font:inherit;color:var(--cream);background:#0d1c17;border:1px solid v
 /* room */
 #room{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 250px}
 #room[data-layout=big]{grid-template-columns:minmax(0,1fr) min(40vw,620px)}#room[data-layout=float]{grid-template-columns:minmax(0,1fr)}
+#room.pure,#room.pure[data-layout]{grid-template-columns:minmax(0,1fr)}.pure .rail{display:none}
 .main{position:relative;min-width:0;height:100vh}
 .rail{background:#0d1c17;padding:12px;display:flex;flex-direction:column;gap:10px;height:100vh;overflow:hidden;z-index:5}
 [data-layout=big] .rail{justify-content:center}

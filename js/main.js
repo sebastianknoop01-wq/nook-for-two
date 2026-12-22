@@ -15,6 +15,10 @@ let uid = store.getItem('nook:uid'); if (!uid) store.setItem('nook:uid', uid = c
 let favs = read('nook:favs', []), layout = read('nook:layout', 'side');
 let code, me, net, media, session, differ, sh, partner = null, view = null, viewN = null, mounting = null, signalFn = null, lastFrame = 0, ui = {};
 const isHost = () => net?.slot !== 1;
+// Playing alone: `pure` is the private practice shelf (no link, no camera), `alone` is one person in a normal room. `side` is the seat being tried out.
+let pure = false, alone = false, side = null;
+const online = () => !!(net?.online && partner), canSolo = () => !online() && (pure || net?.slot === 0), solo = () => alone && canSolo();
+const playSeat = () => solo() ? side ?? mySeat() : mySeat();
 const mySeat = () => sh?.seats[uid] ?? (net?.slot === 1 ? 1 : 0);
 const theirName = () => partner?.name || sh?.names[1 - mySeat()] || 'your partner';
 
@@ -37,6 +41,7 @@ function home() {
     name,
     invited || !last ? h('button', {class: 'btn primary big'}, invited ? 'Join the room' : 'Open a room')
       : [h('button', {class: 'btn primary big', type: 'button', onclick: () => go(last)}, 'Back to our room'), h('button', {class: 'btn', type: 'button', onclick: () => go(newCode())}, 'Open a new room')],
+    h('button', {class: 'btn', type: 'button', onclick: () => { me = name.value.trim() || 'Player 1'; enter(null); }}, 'Look around on your own'),
     invited ? null : h('div', {class: 'join'}, codeIn, h('button', {class: 'btn', type: 'button', onclick: () => go(tidy(codeIn.value))}, 'Join')),
     h('p', {class: 'small'}, 'Your browser will ask for your camera and microphone. Video goes straight between the two of you.'));
   $('home').replaceChildren(h('div', {class: 'scene', html: scene()}), form);
@@ -45,13 +50,15 @@ function home() {
 
 // ---------- entering a room ----------
 async function enter(c) {
-  code = c; store.setItem('nook:last', c); history.replaceState(null, '', '#r=' + c);
-  sh = Object.assign(newShared(), read('nook:room:' + c, {}));
+  pure = !c; code = c || 'SOLO'; if (!pure) { store.setItem('nook:last', c); history.replaceState(null, '', '#r=' + c); }
+  sh = Object.assign(newShared(), read('nook:room:' + code, {}));
   session = new Session(sh, registry); differ = new Differ();
   media = new Media((kind, track) => net?.swap(kind, track));
   media.onchange = () => { paintMedia(); net?.send({t: 'av', cam: media.cam, mic: media.mic}); };
   build(); $('home').hidden = true; $('room').hidden = false; $('home').replaceChildren();
-  ui.self.srcObject = media.stream; paint();
+  ui.self.srcObject = media.stream;
+  if (pure) { session.seat(uid, me, uid); await goSolo(); startLoop(); return; }
+  paint();
   const res = await Promise.allSettled([media.set('cam', true), media.set('mic', true)]);
   if (res.some(r => r.status === 'rejected')) toast(res.every(r => r.status === 'rejected') ? 'No camera or microphone yet. Allow them in the address bar, then use the buttons under your picture.' : res[0].status === 'rejected' ? 'Camera is off. You can still talk.' : 'Microphone is off. You can still be seen.');
   net = new Net(c);
@@ -66,8 +73,19 @@ async function enter(c) {
   startLoop();
 }
 
+// Carry on without a partner. They can still join at any moment and take the other seat.
+async function goSolo() {
+  if (!canSolo()) return false; const o = 1 - mySeat(); if (!sh.names[o]) sh.names[o] = 'Player 2';
+  alone = true; session.solo = playSeat(); try { await session.ready(); } catch { toast('That game could not be loaded. Check your connection and try again.'); } paint(); return true;
+}
+function switchSide(to = 1 - playSeat()) {
+  if (!solo() || to === playSeat()) return;
+  dispatchEvent(new Event('blur')); // lets go of held keys on the side we are leaving
+  side = to; session.solo = to; sound.play('tick'); paint();
+}
 async function receive(m) {
   if (m.t === 'hello') {
+    alone = false; side = null; session.solo = null; soloPeek = null;
     partner = {uid: String(m.uid), name: String(m.name || 'Player').slice(0, 16), cam: !!m.cam, mic: !!m.mic};
     if (isHost()) {
       if (m.sh && m.sh.rev > sh.rev && m.sh.seats && m.sh.score) { sh = Object.assign(newShared(), m.sh); session = new Session(sh, registry); }
@@ -85,12 +103,15 @@ async function receive(m) {
   else if (m.t === 'react') react(m.e, false);
 }
 async function command(cmd) {
-  if (!net?.online) return toast('Waiting for ' + theirName() + ' to be here.');
+  if (!online()) {
+    if (!canSolo() || cmd.c === 'act' && !alone) return toast('Waiting for ' + theirName() + ' to be here.');
+    if (!alone) await goSolo(); if (cmd.c === 'start') { soloPeek = null; side = null; } session.solo = playSeat();
+  }
   if (!isHost()) return net.send({t: 'cmd', cmd});
-  try { await session.cmd(cmd, mySeat()); } catch (e) { console.error(e); toast('That game could not be loaded. Check your connection and try again.'); }
+  try { await session.cmd(cmd, playSeat()); } catch (e) { console.error(e); toast('That game could not be loaded. Check your connection and try again.'); }
   flush();
 }
-function flush() { const m = differ.make(sh); if (m) { net.send(m); paint(); } }
+function flush() { const m = differ.make(sh); if (m) { net?.send(m); paint(); } }
 
 // ---------- clock: a worker keeps time even when the tab is in the background ----------
 function startLoop() {
@@ -98,7 +119,7 @@ function startLoop() {
   let last = performance.now(), acc = 0, sent = 0, bump = 0;
   w.onmessage = () => {
     const now = performance.now(); acc = Math.min(acc + (now - last) / 1000, .25); last = now;
-    if (!isHost() || !net.online || !partner) { acc = 0; return; }
+    if (!isHost() || !online() && !solo()) { acc = 0; return; }
     let ran = false; while (acc >= 1 / 60) { acc -= 1 / 60; ran = session.step(1 / 60) || ran; }
     if (ran && now - sent > 40) { sent = now; if (now - bump > 1000) { bump = now; sh.rev++; } flush(); }
   };
@@ -133,9 +154,9 @@ function build() {
   dragRail();
   // lobby
   ui.score = h('div', {class: 'score'}); ui.look = h('div', {class: 'look'});
-  ui.wait = h('p', {}, 'Send this link to your partner. It stays yours, so you can both bookmark it.');
+  ui.wait = h('p', {}, pure ? 'Try anything. In games for two you can switch sides and play both. Nothing here changes the room you share.' : 'Send this link to your partner. It stays yours, so you can both bookmark it. Every game also works on your own while you wait.');
   const copy = async () => { const u = location.href; try { await navigator.clipboard.writeText(u); toast('Link copied. Send it over.'); } catch { prompt('Copy this link', u); } };
-  ui.invite = h('section', {class: 'invite'}, h('div', {}, h('h2', {}, 'The other seat is empty'), ui.wait), h('div', {class: 'invcode'}, h('strong', {}, code.slice(0, 4) + ' ' + code.slice(4)), h('button', {class: 'btn primary', onclick: copy}, 'Copy invite link')));
+  ui.invite = h('section', {class: 'invite'}, h('div', {}, h('h2', {}, pure ? 'You are looking around on your own' : 'The other seat is empty'), ui.wait), pure ? h('button', {class: 'btn primary', onclick: () => location.reload()}, 'Open a room for two') : h('div', {class: 'invcode'}, h('strong', {}, code.slice(0, 4) + ' ' + code.slice(4)), h('button', {class: 'btn primary', onclick: copy}, 'Copy invite link')));
   ui.tabs = h('nav', {class: 'tabs', 'aria-label': 'Categories'}, [['all', 'Everything'], ['fav', 'Favourites'], ['recent', 'Recently played'], ['orig', 'Nook originals'], ...CATS].map(([id, n]) => h('button', {'data-id': id, 'data-cur': 'tab-' + id, onclick: () => { cat = id; filter(); }}, n)));
   const search = h('input', {class: 'text search', type: 'search', placeholder: 'Find a game', 'aria-label': 'Find a game', oninput: e => { query = e.target.value.trim().toLowerCase(); filter(); }});
   ui.cards = {}; ui.empty = h('p', {class: 'none', hidden: true});
@@ -149,11 +170,13 @@ function build() {
   ui.title = h('h2'); ui.status = h('div', {class: 'status', role: 'status'}); ui.gscore = h('div', {class: 'gscore'});
   ui.how = h('button', {class: 'btn', 'data-cur': 'b-how', onclick: () => { ui.howto.hidden = !ui.howto.hidden; }}, 'How to play');
   ui.howto = h('div', {class: 'howto', hidden: true, onclick: () => { ui.howto.hidden = true; }});
-  ui.again = h('button', {class: 'btn', 'data-cur': 'b-again', onclick: () => { const g = registry.get(sh.game?.id); if (confirm(g?.persistent ? `Start ${g.title} over? This deletes everything you have both built in it.` : 'Restart this game for both of you?')) command({c: 'again'}); }}, 'Restart');
+  ui.again = h('button', {class: 'btn', 'data-cur': 'b-again', onclick: () => { const g = registry.get(sh.game?.id); if (confirm(g?.persistent ? `Start ${g.title} over? This deletes everything you have both built in it.` : solo() ? 'Restart this game?' : 'Restart this game for both of you?')) command({c: 'again'}); }}, 'Restart');
   ui.stage = h('div', {class: 'stage', 'data-cur': 'stage'}); ui.over = h('div', {class: 'over', hidden: true}); ui.pause = h('div', {class: 'over', hidden: true});
-  ui.game = h('section', {class: 'game', hidden: true}, h('header', {class: 'gtop'}, h('button', {class: 'btn', 'data-cur': 'b-lobby', onclick: () => command({c: 'lobby'})}, 'Lobby'), ui.title, ui.status, ui.gscore, ui.how, ui.again), h('div', {class: 'wrap'}, ui.stage, ui.howto, ui.over, ui.pause));
+  ui.game = h('section', {class: 'game', hidden: true}, h('header', {class: 'gtop'}, h('button', {class: 'btn', 'data-cur': 'b-lobby', onclick: () => command({c: 'lobby'})}, 'Lobby'), ui.title, ui.status, ui.gscore, ui.side = h('button', {class: 'btn', hidden: true, title: 'Shortcut: Tab', onclick: e => { e.currentTarget.blur(); switchSide(); }}), ui.how, ui.again), h('div', {class: 'wrap'}, ui.stage, ui.howto, ui.over, ui.pause));
   ui.sheet = h('div', {class: 'sheet', hidden: true});
   $('room').replaceChildren(h('div', {class: 'main'}, ui.lobby, ui.game, ui.sheet), ui.rail);
+  $('room').classList.toggle('pure', pure);
+  addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && solo() && !ui.side.hidden && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); switchSide(); } });
   setLayout(); filter(); trackMouse();
 }
 function setLayout() {
@@ -177,7 +200,7 @@ function filter() {
 }
 
 // ---------- drawing the shared state ----------
-let soloPeek = null, sheetKey = '', overKey = '', recKey = '';
+let turnKey = '', soloPeek = null, sheetKey = '', overKey = '', recKey = '';
 function localPeek(id) { soloPeek = id; paint(); }
 function paintMedia() {
   const s = mySeat(), set = (el, name, cam, mic, seat) => { el.classList.toggle('nocam', !cam); el.classList.toggle('nomic', !mic); el.querySelector('b').textContent = name; el.querySelector('.off span').textContent = (name || '?')[0].toUpperCase(); el.style.setProperty('--c', COLORS[seat]); };
@@ -187,26 +210,27 @@ function paintMedia() {
 }
 let mediaKey = '';
 function paint() {
-  const online = !!(net?.online && partner), g = sh.game, s = mySeat();
+  const both = online(), g = sh.game, s = mySeat(), ps = playSeat(), can = canSolo();
   const mk = [s, partner?.name, partner?.cam, partner?.mic, media.cam, media.mic].join(); if (mk !== mediaKey) { mediaKey = mk; paintMedia(); }
-  document.documentElement.style.setProperty('--them', COLORS[1 - s]);
-  ui.invite.hidden = online; const inGame = !!g; if (ui.game.hidden === inGame) { ui.game.hidden = !inGame; ui.lobby.hidden = inGame; }
-  const [a, b] = sh.score.w, names = sh.names, sc = `${a}|${b}|${sh.score.team}|${names}|${online}`;
+  document.documentElement.style.setProperty('--them', COLORS[1 - ps]);
+  ui.side.hidden = !solo() || g?.id === 'blocks'; const st = 'Play as ' + sh.names[1 - ps]; if (ui.side.textContent !== st) ui.side.textContent = st;
+  ui.invite.hidden = both; const inGame = !!g; if (ui.game.hidden === inGame) { ui.game.hidden = !inGame; ui.lobby.hidden = inGame; }
+  const [a, b] = sh.score.w, names = sh.names, sc = `${a}|${b}|${sh.score.team}|${names}|${both}`;
   if (ui.sc !== sc) { ui.sc = sc; for (const el of [ui.score, ui.gscore]) el.replaceChildren(...[0, 1].map(i => h('span', {style: {'--c': COLORS[i]}}, names[i] || '…', h('b', {}, sh.score.w[i]))), h('span', {style: {'--c': '#f2b35b'}}, 'Together', h('b', {}, sh.score.team))); }
   const rk = sh.recent.join(); if (rk !== recKey) { recKey = rk; filter(); }
   // game sheet, open on both screens
-  const pk = online ? (g ? null : sh.peek) : g ? null : soloPeek, key = pk + '|' + online + '|' + (sh.saves[pk] ? 1 : 0);
+  const pk = both ? (g ? null : sh.peek) : g ? null : soloPeek, key = pk + '|' + both + can + '|' + (sh.saves[pk] ? 1 : 0);
   if (key !== sheetKey) {
     sheetKey = key; const G = registry.get(pk); ui.sheet.hidden = !G;
-    if (G) { const close = () => { soloPeek = null; online ? command({c: 'peek', id: null}) : paint(); }; const play = h('button', {class: 'btn primary big', 'data-cur': 'play', disabled: !online, onclick: () => command({c: 'start', id: pk})}, sh.saves[pk] ? 'Carry on' : 'Play');
-      ui.sheet.replaceChildren(h('div', {class: 'back', onclick: close}), h('div', {class: 'panel', role: 'dialog', 'aria-label': G.title, 'data-cur': 'panel'}, h('div', {class: 'pic', html: cover(pk)}), h('div', {class: 'body'}, h('h2', {}, G.title), h('p', {}, G.how), h('p', {class: 'small'}, online ? 'You can both see this. Either of you can start.' : 'You can start once your partner has joined.'), h('div', {class: 'row'}, play, h('button', {class: 'btn', 'data-cur': 'close', onclick: close}, 'Keep looking'))))); }
+    if (G) { const close = () => { soloPeek = null; both ? command({c: 'peek', id: null}) : paint(); }; const play = h('button', {class: 'btn primary big', 'data-cur': 'play', disabled: !both && !can, onclick: () => command({c: 'start', id: pk})}, sh.saves[pk] ? 'Carry on' : 'Play');
+      ui.sheet.replaceChildren(h('div', {class: 'back', onclick: close}), h('div', {class: 'panel', role: 'dialog', 'aria-label': G.title, 'data-cur': 'panel'}, h('div', {class: 'pic', html: cover(pk)}), h('div', {class: 'body'}, h('h2', {}, G.title), h('p', {}, G.how), h('p', {class: 'small'}, both ? 'You can both see this. Either of you can start.' : !can ? 'Getting the room ready…' : pk === 'blocks' ? 'You can explore this one by yourself.' : pure ? 'You play both sides. Switch with the button at the top, or Tab.' : 'You can play both sides until your partner joins. Switch with the button at the top, or Tab.'), h('div', {class: 'row'}, play, h('button', {class: 'btn', 'data-cur': 'close', onclick: close}, 'Keep looking'))))); }
   }
-  if (g) paintGame(g, s, online); else if (viewN !== null || mounting) unmount();
+  if (g) paintGame(g, ps, both || solo()); else if (viewN !== null || mounting) unmount();
 }
 function unmount() { try { view?.destroy?.(); } catch (e) { console.error(e); } view = null; viewN = null; mounting = null; signalFn = null; ui.stage.replaceChildren(); ui.over.hidden = true; ui.howto.hidden = true; overKey = ''; }
-async function paintGame(g, seat, online) {
+async function paintGame(g, seat, live) {
   const key = g.n + ':' + seat, G = registry.get(g.id);
-  ui.pause.hidden = online; if (!online) { const m = `${theirName()} dropped out. Everything is saved, and the game picks up when they are back.`; if (ui.pause.textContent !== m) ui.pause.replaceChildren(h('div', {class: 'card2'}, h('p', {}, m))); }
+  ui.pause.hidden = live; if (!live) { const can = canSolo(), m = `${theirName()} is not here. Everything is saved, and the game picks up when they are back.`; if (ui.pause.m !== m + can) { ui.pause.m = m + can; ui.pause.replaceChildren(h('div', {class: 'card2'}, h('p', {}, m), can ? h('div', {class: 'row'}, h('button', {class: 'btn primary', onclick: goSolo}, 'Carry on alone'), h('button', {class: 'btn', onclick: () => command({c: 'lobby'})}, 'Back to the lobby')) : null)); } }
   if (mounting !== key) {
     unmount(); mounting = key; ui.title.textContent = G.title; ui.howto.textContent = G.how; ui.again.textContent = G.persistent ? 'Start over' : 'Restart';
     ui.stage.replaceChildren(h('p', {class: 'loading'}, 'Setting the table…'));
@@ -214,10 +238,13 @@ async function paintGame(g, seat, online) {
     if (mounting !== key || !sh.game) return;
     ui.stage.replaceChildren(); viewN = g.n; const n = g.n;
     if (!store.getItem('nook:how:' + g.id)) { store.setItem('nook:how:' + g.id, 1); ui.howto.hidden = false; }
-    view = mod.mount(ui.stage, {seat, names: sh.names, colors: COLORS, send: a => sh.game?.n === n && command({c: 'act', n, a}), sfx: x => sound.play(x), signal: d => net.send({t: 'sig', n, d}), onSignal: f => { signalFn = f; }}); view.mod = mod;
+    view = mod.mount(ui.stage, {seat, names: sh.names, colors: COLORS, send: a => sh.game?.n === n && command({c: 'act', n, a}), sfx: x => sound.play(x), get solo() { return solo(); }, signal: d => net?.send({t: 'sig', n, d}), onSignal: f => { signalFn = f; }}); view.mod = mod;
   }
   if (!view || viewN !== sh.game?.n) return;
   const st = sh.game.state;
+  // On your own in a turn-based game, the seat follows the turn.
+  const tn = 'white' in st ? (st.turn === 'w' ? st.white : 1 - st.white) : st.turn, tk = g.n + ':' + tn;
+  if (solo() && !('artist' in st) && !st.over && (tn === 0 || tn === 1) && tk !== turnKey) { turnKey = tk; if (tn !== seat) setTimeout(() => { if (turnKey === tk && sh.game?.n === g.n && !sh.game.state.over) switchSide(tn); }, 900); }
   try { view.update?.(st); } catch (e) { console.error(e); }
   const line = st.over ? '' : view.mod.status?.(st, seat, sh.names) || ''; if (ui.status.textContent !== line) ui.status.textContent = line;
   const ok = st.over ? key + JSON.stringify(st.over) : ''; if (ok === overKey) return; overKey = ok; ui.over.hidden = true;

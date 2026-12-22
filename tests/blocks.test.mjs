@@ -26,3 +26,5 @@ test('a built-up world syncs in small pieces and survives the lobby', async () =
   await s.cmd({c: 'lobby'}, 0); size(); assert.ok(far.saves.blocks); assert.equal(d.make(s.sh), null); await s.cmd({c: 'start', id: 'blocks'}, 1); size(); assert.equal(far.game.state['e:0,0'].b[50 << 8 | 1 << 4 | 1], 4); assert.equal(far.saves.blocks, undefined);
 });
 void World; void ITEMS;
+test('on your own: sleeping works alone and the empty seat is left in peace', () => { const s = fresh(), P = flat(s), one = {...c, solo: 0}; edit(s, P[0] + 1, P[1], P[2] + 1, 26); s.time = DUSK + 50; G.act(s, {k: 'use', x: P[0] + 1, y: P[1], z: P[2] + 1}, 0, one); assert.equal(s.day, 2); s.food = [20, 20]; for (let i = 0; i < 60 * 60; i++) G.tick(s, 1 / 60, one); assert.equal(s.food[1], 20); assert.ok(s.food[0] < 20); });
+test('practice wins do not count towards the shared score', async () => { const s = new Session(newShared(), registry, seeded(3)); await s.cmd({c: 'start', id: 'connect4'}, 0); s.solo = 0; s.sh.game.state.over = {winner: 0}; s.settle(); assert.deepEqual(s.sh.score.w, [0, 0]); });
