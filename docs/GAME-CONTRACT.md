@@ -1,0 +1,24 @@
+# Adding a game
+
+Add a line to `js/registry.js`, a cover in `js/covers.js`, and `js/games/<id>.js`:
+
+```js
+import {h, grid, canvas, shuffle, pick} from '../kit.js';
+export default {
+  create(ctx) {},          // -> plain JSON state. ctx = {rand, names:[a,b], first:0|1}
+  act(s, a, seat, ctx) {}, // mutate s. Runs ONLY on the host. MUST silently ignore illegal, malformed or out-of-turn actions (never throw).
+  tick(s, dt, ctx) {},     // optional, real-time games, ~60/s on the host, dt in seconds
+  resume(s, ctx) {},       // optional, called when a persistent save is reopened
+  status(s, seat, names) {}, // optional -> short line shown in the top bar ("Your turn")
+  mount(el, api) { return {update(s){}, frame(s, dt){}, destroy(){}}; }
+};
+```
+- `seat` is 0 or 1. `api = {seat, names, colors:[c0,c1], send(action), sfx(name), signal(msg), onSignal(fn)}`. sfx: tap, pop, good, bad, win, tick.
+- `update(s)` runs after every state change; `frame(s, dt)` on every animation frame. State can be replaced between calls: never hold references to it. Do not rebuild the DOM in `update` in a way that kills clicks in progress or flickers; create cells once, then update them.
+- Finish by setting `s.over = {winner: 0 | 1 | 'draw' | 'team' | 'lost', text: 'optional line'}`. The shell shows the result, keeps score and offers a rematch. Ignore actions once `s.over` is set.
+- State must survive `JSON.parse(JSON.stringify(s))`: no undefined, NaN, Infinity, Map, Set.
+- No DOM at module top level (tests import modules in Node).
+- Give clickable things a stable `data-cur="<id>"` (grid() does this) so the partner's cursor lands on them. Put `data-secret` on anything the partner must not see being pointed at.
+- `api.names` are typed by people: always render as text, never innerHTML.
+- The stage is a size container: size boards with `cqw`/`cqh`. `grid()` and `canvas()` already fit themselves. Must fit 1280x720 windows with a 260px video rail without scrolling.
+- Inject game-specific CSS with `css(id, text)` from kit; prefix class names with the game id.
