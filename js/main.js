@@ -33,7 +33,7 @@ function home() {
   };
   const form = h('form', {class: 'entry', onsubmit: e => { e.preventDefault(); go(invited || tidy(codeIn.value) || last || newCode()); }},
     h('h1', {}, 'Nook for Two'),
-    h('p', {class: 'lead'}, invited ? 'Someone saved you a seat. Turn on your camera and come in.' : 'A private room with your faces, both your cursors, and 32 games on the shelf.'),
+    h('p', {class: 'lead'}, invited ? 'Someone saved you a seat. Turn on your camera and come in.' : `A private room with your faces, both your cursors, and ${GAMES.length} games on the shelf.`),
     name,
     invited || !last ? h('button', {class: 'btn primary big'}, invited ? 'Join the room' : 'Open a room')
       : [h('button', {class: 'btn primary big', type: 'button', onclick: () => go(last)}, 'Back to our room'), h('button', {class: 'btn', type: 'button', onclick: () => go(newCode())}, 'Open a new room')],
@@ -60,7 +60,7 @@ async function enter(c) {
   net.addEventListener('trouble', () => { ui.wait.textContent = 'Having trouble reaching the connection service. Trying again…'; });
   net.addEventListener('up', () => net.send({t: 'hello', uid, name: me, cam: media.cam, mic: media.mic, sh}));
   net.addEventListener('down', () => { partner = null; cur.k = null; ui.other.srcObject = null; persist(); paint(); });
-  net.addEventListener('stream', e => { ui.other.srcObject = e.detail; ui.other.play().catch(() => { ui.unmute.hidden = false; }); });
+  net.addEventListener('stream', e => { if (ui.other.srcObject === e.detail) return; ui.other.srcObject = e.detail; ui.other.play().then(() => { ui.unmute.hidden = true; }, x => { if (x.name === 'NotAllowedError') ui.unmute.hidden = false; }); });
   net.addEventListener('msg', e => receive(e.detail));
   net.start(media.stream);
   startLoop();
@@ -77,7 +77,7 @@ async function receive(m) {
     sound.play('good'); toast(partner.name + ' is here.'); paint();
   }
   else if (m.t === 's' && !isHost()) { applyDiff(sh, m); paint(); }
-  else if (m.t === 'cmd' && isHost() && partner) { await session.cmd(m.cmd, sh.seats[partner.uid]); flush(); }
+  else if (m.t === 'cmd' && isHost() && partner) { try { await session.cmd(m.cmd, sh.seats[partner.uid]); } catch (e) { console.error(e); toast('That game could not be loaded. Try again.'); } flush(); }
   else if (m.t === 'c') { cur.k = m.k; cur.x = +m.x || 0; cur.y = +m.y || 0; }
   else if (m.t === 'click') ripple();
   else if (m.t === 'av' && partner) { partner.cam = !!m.cam; partner.mic = !!m.mic; paintMedia(); }

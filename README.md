@@ -1,0 +1,10 @@
+# Nook for Two
+
+A private game lounge for two people: video, voice, both cursors, and 30 games. Static files, no server, no accounts.
+
+- Run locally: `npm start`, then open http://localhost:4173 in two different browsers.
+- Rule tests: `npm test`. Two-browser tests: `PW=<folder with playwright-core installed> node tests/e2e-core.mjs [url]` and `node tests/e2e-games.mjs [url] [part] [parts]`.
+- Add a game: see `docs/GAME-CONTRACT.md`.
+
+Browsers find each other through the public PeerJS service, then talk directly. Progress is saved in both browsers, per room.
+PeerJS (MIT) is included in `vendor/`.

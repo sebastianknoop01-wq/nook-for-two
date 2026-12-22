@@ -16,15 +16,15 @@ export function score(k, d) {
 export const upper = sh => [1, 2, 3, 4, 5, 6].reduce((a, k) => a + (sh[k] || 0), 0);
 export const total = sh => Object.values(sh).reduce((a, b) => a + b, 0) + (upper(sh) >= 63 ? 35 : 0);
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-const CSS = `.dice{width:100%;height:100%;display:flex;gap:4cqw;align-items:center;justify-content:center;color:#f6ead4}
+const CSS = `.dice{width:100%;height:100%;display:flex;gap:3cqw;align-items:center;justify-content:center;color:#f6ead4}
 .dice-sheet{border-collapse:collapse;font-size:min(2.5cqh,1.8cqw);background:#f6ead4;color:#2a2118;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px #0008}
-.dice-sheet td,.dice-sheet th{padding:0 .8em;height:5.6cqh;border-bottom:1px solid #0002;text-align:center;min-width:3.5em}
+.dice-sheet td,.dice-sheet th{padding:0 .6em;height:5.6cqh;border-bottom:1px solid #0002;text-align:center;min-width:3.5em}
 .dice-sheet td:first-child{text-align:left;white-space:nowrap}
 .dice-sheet button{width:100%;border:0;border-radius:5px;background:#f2b35b55;color:#7a5a2a;font:inherit;cursor:pointer}
 .dice-sheet button:hover{background:#f2b35b}
 .dice-side{display:flex;flex-direction:column;align-items:center;gap:4cqh}
 .dice-row{display:flex;gap:1.2cqw}
-.dice-die{width:8cqw;height:8cqw;border:0;border-radius:18%;background:linear-gradient(145deg,#fffaf0,#e6d5b4);box-shadow:0 5px 0 #a8916a,0 8px 14px #0007;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;cursor:pointer;transition:transform .2s}
+.dice-die{width:min(8cqw,15cqh);height:min(8cqw,15cqh);flex:none;border:0;border-radius:18%;background:linear-gradient(145deg,#fffaf0,#e6d5b4);box-shadow:0 5px 0 #a8916a,0 8px 14px #0007;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;cursor:pointer;transition:transform .2s}
 .dice-die i{width:70%;height:70%;border-radius:50%;margin:auto}.dice-die i.on{background:#2a2118}
 .dice-die.held{transform:translateY(-14px);outline:4px solid #f2b35b}
 .dice-die.roll{animation:dice-roll .4s}@keyframes dice-roll{50%{transform:rotate(180deg) scale(.8)}}

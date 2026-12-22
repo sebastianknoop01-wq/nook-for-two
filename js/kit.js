@@ -79,3 +79,5 @@ export class Smooth {
   }
 }
 export function rr(g, x, y, w, hh, r = 8) { g.beginPath(); g.roundRect(x, y, w, hh, r); }
+// Rebuilds an element's children only when its key changes, so clicks and focus survive.
+export function section(el) { let last; return (key, build) => { const k = JSON.stringify(key); if (k === last) return; last = k; el.replaceChildren(...[build()].flat(9).filter(x => x != null && x !== false)); }; }
