@@ -19,16 +19,17 @@ export class Session {
     const id = this.sh.game?.id;
     if (id && this.modId !== id) { this.mod = await this.reg.load(id); this.modId = id; }
   }
-  stash() { const g = this.sh.game; if (g && this.reg.get(g.id)?.persistent) this.sh.saves[g.id] = g.state; }
+  stash() { const g = this.sh.game; if (g && this.reg.get(g.id)?.persistent) { this.sh.saves[g.id] = g.state; this.touch(); } }
+  // Saves can be large: `_v` tells Differ when they really changed.
+  touch() { this.sh.saves._v = (this.sh.saves._v || 0) + 1; }
   async start(id, fresh = false) {
     if (!this.reg.get(id) || this.busy) return;
     this.busy = true;
     try {
       const mod = await this.reg.load(id);
       this.stash();
-      if (fresh) delete this.sh.saves[id];
-      this.mod = mod; this.modId = id; this.sh.round++;
-      const save = this.sh.saves[id];
+            this.mod = mod; this.modId = id; this.sh.round++;
+      const save = fresh ? null : this.sh.saves[id]; if (this.sh.saves[id]) { delete this.sh.saves[id]; this.touch(); } // a running game is its own save
       const state = save || mod.create(this.ctx());
       if (save) mod.resume?.(state, this.ctx());
       this.sh.game = {id, n: this.sh.round, state, scored: false};
@@ -71,7 +72,7 @@ export class Differ {
   constructor() { this.a = {}; this.b = {}; this.n = undefined; }
   static part(last, obj, skip) {
     const set = {}, del = []; let any = false;
-    for (const k of Object.keys(obj)) { if (k === skip) continue; const j = JSON.stringify(obj[k]); if (j !== last[k]) { last[k] = j; set[k] = obj[k]; any = true; } }
+    for (const k of Object.keys(obj)) { if (k === skip) continue; const o = obj[k], j = o && o._v !== undefined ? 'v' + o._v : JSON.stringify(o); if (j !== last[k]) { last[k] = j; set[k] = obj[k]; any = true; } }
     for (const k of Object.keys(last)) if (!(k in obj)) { delete last[k]; del.push(k); any = true; }
     return any ? {set, del} : null;
   }

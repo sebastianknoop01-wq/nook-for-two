@@ -103,7 +103,7 @@ function startLoop() {
     if (ran && now - sent > 40) { sent = now; if (now - bump > 1000) { bump = now; sh.rev++; } flush(); }
   };
   setInterval(persist, 3000); addEventListener('pagehide', persist);
-  const tick = t => { const dt = Math.min((t - lastFrame) / 1000, .1); lastFrame = t; drawCursor(dt); if (view?.frame && sh.game?.n === viewN) { try { view.frame(sh.game.state, dt); } catch (e) { console.error(e); } } requestAnimationFrame(tick); };
+  const tick = t => { const dt = Math.max(0, Math.min((t - lastFrame) / 1000, .1)); lastFrame = t; drawCursor(dt); if (view?.frame && sh.game?.n === viewN) { try { view.frame(sh.game.state, dt); } catch (e) { console.error(e); } } requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
 let savedRev = -1; function persist() { if (sh && sh.rev !== savedRev) { savedRev = sh.rev; write('nook:room:' + code, sh); } }

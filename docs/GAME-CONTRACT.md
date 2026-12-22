@@ -22,3 +22,9 @@ export default {
 - `api.names` are typed by people: always render as text, never innerHTML.
 - The stage is a size container: size boards with `cqw`/`cqh`. `grid()` and `canvas()` already fit themselves. Must fit 1280x720 windows with a 260px video rail without scrolling.
 - Inject game-specific CSS with `css(id, text)` from kit; prefix class names with the game id.
+
+## Large states and controllers
+
+Only changed top-level keys of the state are sent. If a key holds a lot of data, give its object a number `_v` and raise it on every change: the sync then compares that number instead of the contents. The block world keeps each edited chunk in its own `e:x,z` key this way.
+
+`keys()` in `js/kit.js` already listens to a controller (stick or d-pad, A or X or right trigger = act, B = alt). `readPad()` gives raw sticks and buttons.

@@ -55,10 +55,15 @@ export function keys(onChange) {
     e.preventDefault();
     if (held[k] !== v) { held[k] = v; onChange({...held}, k, v); }
   };
+  // A controller presses the same things: stick or d-pad, A = up and act, X/RT = act, B = alt.
+  let raf = 0, last = {}; const pad = () => {
+    raf = requestAnimationFrame(pad); const p = readPad(); if (!p) return; const b = p.b, now = {left: p.x < -.4 || b[14], right: p.x > .4 || b[15], up: p.y < -.5 || b[12], down: p.y > .5 || b[13], act: b[0] || b[2] || b[7], alt: b[1]};
+    for (const k in now) { const v = now[k] ? 1 : 0; if (v !== (last[k] || 0)) { last[k] = v; if (held[k] !== v) { held[k] = v; onChange({...held}, k, v); } } }
+  }; pad();
   const dn = e => set(e, 1), up = e => set(e, 0);
   const clear = () => { let any = 0; for (const k in held) { any |= held[k]; held[k] = 0; } if (any) onChange({...held}); };
   addEventListener('keydown', dn); addEventListener('keyup', up); addEventListener('blur', clear);
-  return () => { removeEventListener('keydown', dn); removeEventListener('keyup', up); removeEventListener('blur', clear); };
+  return () => { cancelAnimationFrame(raf); removeEventListener('keydown', dn); removeEventListener('keyup', up); removeEventListener('blur', clear); };
 }
 export const shuffle = (arr, rand = Math.random) => {
   const a = [...arr];
@@ -81,3 +86,9 @@ export class Smooth {
 export function rr(g, x, y, w, hh, r = 8) { g.beginPath(); g.roundRect(x, y, w, hh, r); }
 // Rebuilds an element's children only when its key changes, so clicks and focus survive.
 export function section(el) { let last; return (key, build) => { const k = JSON.stringify(key); if (k === last) return; last = k; el.replaceChildren(...[build()].flat(9).filter(x => x != null && x !== false)); }; }
+// The first connected controller: sticks with a dead zone, and which buttons are down.
+export function readPad() {
+  const p = [...(navigator.getGamepads?.() || [])].find(q => q && q.connected && q.buttons.length >= 10); if (!p) return null;
+  const z = v => Math.abs(v || 0) < .16 ? 0 : (v - Math.sign(v) * .16) / .84;
+  return {x: z(p.axes[0]), y: z(p.axes[1]), rx: z(p.axes[2]), ry: z(p.axes[3]), b: p.buttons.map(q => q.pressed || q.value > .4), pad: p};
+}

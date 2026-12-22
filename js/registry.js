@@ -2,6 +2,7 @@ export const CATS = [['board', 'Classic board'], ['versus', 'Competitive'], ['co
 const G = (id, title, mins, cats, blurb, how, extra = {}) => ({id, title, mins, cats: cats.split(' '), blurb, how, ...extra});
 const O = {original: true}, P = {original: true, persistent: true};
 export const GAMES = [
+  G('blocks', 'Our Block World', 'keeps going', 'long coop romantic', 'An endless world of blocks for the two of you: dig, build, craft, farm animals and survive the night.', 'Click the world to look around. WASD to move, Space to jump, left mouse digs, right mouse places or uses, E opens your bag. Controllers work too: sticks to move and look, triggers to dig and place, X for your bag.', P),
   G('island', 'Our Little Island', 'keeps going', 'long coop romantic', 'Farm, fish, build and slowly clear the mist off an island that belongs to both of you.', 'Pick a tool, then click a tile. Crops keep growing while you are away. Spend coins to clear mist and place decorations.', P),
   G('escape', 'Escape Together', '20 min', 'puzzle coop', 'You each see different clues in the same locked rooms. Describe what you have.', 'Your partner sees things you cannot. Talk, compare clues and work the locks before the hour runs out.', O),
   G('kitchen', 'Kitchen Chaos', '5 min', 'coop party', 'Chop, cook, plate and serve before the customers give up on you.', 'Move with WASD or arrows. Space picks up, puts down, chops and serves. Match the orders at the top.', O),
