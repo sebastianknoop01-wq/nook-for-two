@@ -31,4 +31,4 @@ Only changed top-level keys of the state are sent. If a key holds a lot of data,
 
 ## One person
 
-`ctx.solo` is the seat of someone playing alone, or null; `api.solo` is true for them. The shell lets them switch seats and follows `state.turn` (0 or 1) by itself, so most games need nothing extra.
+`ctx.solo` is the seat of someone playing alone, or null; `api.solo` is true for them. The shell lets them switch seats and follows `state.turn` (0 or 1) by itself, so most games need nothing extra. If one person can play the whole game from one seat, set `single: true` in the registry and the seat button stays hidden. `api.solo` can change while a game is open, so read it each time.

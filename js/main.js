@@ -213,7 +213,7 @@ function paint() {
   const both = online(), g = sh.game, s = mySeat(), ps = playSeat(), can = canSolo();
   const mk = [s, partner?.name, partner?.cam, partner?.mic, media.cam, media.mic].join(); if (mk !== mediaKey) { mediaKey = mk; paintMedia(); }
   document.documentElement.style.setProperty('--them', COLORS[1 - ps]);
-  ui.side.hidden = !solo() || g?.id === 'blocks'; const st = 'Play as ' + sh.names[1 - ps]; if (ui.side.textContent !== st) ui.side.textContent = st;
+  ui.side.hidden = !solo() || registry.get(g?.id)?.single; const st = 'Play as ' + sh.names[1 - ps]; if (ui.side.textContent !== st) ui.side.textContent = st;
   ui.invite.hidden = both; const inGame = !!g; if (ui.game.hidden === inGame) { ui.game.hidden = !inGame; ui.lobby.hidden = inGame; }
   const [a, b] = sh.score.w, names = sh.names, sc = `${a}|${b}|${sh.score.team}|${names}|${both}`;
   if (ui.sc !== sc) { ui.sc = sc; for (const el of [ui.score, ui.gscore]) el.replaceChildren(...[0, 1].map(i => h('span', {style: {'--c': COLORS[i]}}, names[i] || '…', h('b', {}, sh.score.w[i]))), h('span', {style: {'--c': '#f2b35b'}}, 'Together', h('b', {}, sh.score.team))); }
@@ -223,7 +223,7 @@ function paint() {
   if (key !== sheetKey) {
     sheetKey = key; const G = registry.get(pk); ui.sheet.hidden = !G;
     if (G) { const close = () => { soloPeek = null; both ? command({c: 'peek', id: null}) : paint(); }; const play = h('button', {class: 'btn primary big', 'data-cur': 'play', disabled: !both && !can, onclick: () => command({c: 'start', id: pk})}, sh.saves[pk] ? 'Carry on' : 'Play');
-      ui.sheet.replaceChildren(h('div', {class: 'back', onclick: close}), h('div', {class: 'panel', role: 'dialog', 'aria-label': G.title, 'data-cur': 'panel'}, h('div', {class: 'pic', html: cover(pk)}), h('div', {class: 'body'}, h('h2', {}, G.title), h('p', {}, G.how), h('p', {class: 'small'}, both ? 'You can both see this. Either of you can start.' : !can ? 'Getting the room ready…' : pk === 'blocks' ? 'You can explore this one by yourself.' : pure ? 'You play both sides. Switch with the button at the top, or Tab.' : 'You can play both sides until your partner joins. Switch with the button at the top, or Tab.'), h('div', {class: 'row'}, play, h('button', {class: 'btn', 'data-cur': 'close', onclick: close}, 'Keep looking'))))); }
+      ui.sheet.replaceChildren(h('div', {class: 'back', onclick: close}), h('div', {class: 'panel', role: 'dialog', 'aria-label': G.title, 'data-cur': 'panel'}, h('div', {class: 'pic', html: cover(pk)}), h('div', {class: 'body'}, h('h2', {}, G.title), h('p', {}, G.how), h('p', {class: 'small'}, both ? 'You can both see this. Either of you can start.' : !can ? 'Getting the room ready…' : G.single ? 'You can play this one by yourself.' : pure ? 'You play both sides. Switch with the button at the top, or Tab.' : 'You can play both sides until your partner joins. Switch with the button at the top, or Tab.'), h('div', {class: 'row'}, play, h('button', {class: 'btn', 'data-cur': 'close', onclick: close}, 'Keep looking'))))); }
   }
   if (g) paintGame(g, ps, both || solo()); else if (viewN !== null || mounting) unmount();
 }
