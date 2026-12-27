@@ -1,4 +1,6 @@
 import {h, grid, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {checkers} from '../table/boards.js';
 
 // Pieces are '' | 'm0' | 'k0' | 'm1' | 'k1'. The starting player sits at the bottom (row 7) and moves up.
 const dirs = (s, p) => {
@@ -69,7 +71,9 @@ export default {
     if (s.must >= 0) return 'Keep jumping';
     return moves(s)[0]?.over != null ? 'You must jump' : 'Your turn';
   },
-  mount(el, api) {
+  mount: on3d(checkers, flat)
+};
+function flat(el, api) {
     css('checkers', STYLE);
     let state, sel = -1, ply = null, flipped = null;
     const board = grid(8, 8, {cls: 'checkers-board', onclick: click});
@@ -107,5 +111,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

@@ -29,3 +29,12 @@ test('hit shoots again, miss passes, sinking all wins', () => {
   for (const i of cells(ships)) g.act(s, {t: 'fire', i}, 0);
   assert.equal(s.over.winner, 0);
 });
+test('both players are told which ship went down', () => {
+  const c = ctx({first: 0}), s = g.create(c), ships = [0, 1, 2, 3, 4].map(r => ({r, c: 0, vert: false}));
+  for (const seat of [0, 1]) g.act(s, {t: 'ready', ships}, seat);
+  g.act(s, {t: 'fire', i: 40}, 0); assert.equal(s.last.sank, -1); assert.equal(s.sank, null);
+  g.act(s, {t: 'fire', i: 41}, 0); assert.equal(s.last.sank, 4); assert.deepEqual(s.sank, {sea: 1, k: 4, ply: 2});
+  assert.match(g.status(s, 0, ['Ann', 'Bo']), /You sank the Destroyer/); assert.match(g.status(s, 1, ['Ann', 'Bo']), /Ann sank your Destroyer/);
+  g.act(s, {t: 'fire', i: 99}, 0); assert.equal(s.last.sank, -1); assert.equal(s.sank.k, 4);
+  assert.deepEqual(json(s), s);
+});

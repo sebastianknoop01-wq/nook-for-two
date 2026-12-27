@@ -1,6 +1,8 @@
 import {h, canvas, css, clamp, Smooth, rr} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {hockey} from '../table/field.js';
 export const W = 1000, H = 560, PR = 20, MR = 38, GOAL = 200, MAXV = 1400, WIN = 7;
-const bound = (seat, x, y) => ({x: clamp(x, seat ? W / 2 + MR : MR, seat ? W - MR : W / 2 - MR), y: clamp(y, MR, H - MR)});
+export const bound = (seat, x, y) => ({x: clamp(x, seat ? W / 2 + MR : MR, seat ? W - MR : W / 2 - MR), y: clamp(y, MR, H - MR)});
 const idle = new WeakMap(); // host-only: how long the puck has been going nowhere
 const still = (x = W / 2, y = H / 2) => ({x, y, vx: 0, vy: 0});
 function collide(p, m, mvx, mvy) {
@@ -72,7 +74,9 @@ export default {
     if (['x', 'y', 'vx', 'vy'].some(k => p[k] !== s.puck[k])) s.puck = p;
   },
   status(s) { return `${s.score[0]} : ${s.score[1]}, first to ${WIN}`; },
-  mount(el, api) {
+  mount: on3d(hockey, flat)
+};
+function flat(el, api) {
     css('hockey', CSS);
     const box = h('div', {class: 'hockey'}); el.append(box);
     const cv = canvas(box, W, H), sm = new Smooth(), me = api.seat;
@@ -112,5 +116,4 @@ export default {
       },
       destroy() {}
     };
-  }
-};
+}

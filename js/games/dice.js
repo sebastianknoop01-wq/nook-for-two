@@ -1,4 +1,6 @@
 import {h, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {dice} from '../table/play.js';
 export const BOXES = [['1', 'Ones'], ['2', 'Twos'], ['3', 'Threes'], ['4', 'Fours'], ['5', 'Fives'], ['6', 'Sixes'],
   ['k3', 'Three of a kind'], ['k4', 'Four of a kind'], ['fh', 'Full house'], ['ss', 'Small straight'], ['ls', 'Large straight'], ['five', 'Five of a kind'], ['any', 'Chance']];
 export function score(k, d) {
@@ -44,8 +46,10 @@ export default {
       }
     }
   },
-  status(s, seat, names) { return s.turn === seat ? (s.rolls ? `Your turn: ${3 - s.rolls} rolls left` : 'Your turn: roll') : `${names[s.turn]} is rolling`; },
-  mount(el, api) {
+  status(s, seat, names) { return s.turn === seat ? (s.rolls ? `Your turn: ${3 - s.rolls} roll${s.rolls === 2 ? '' : 's'} left` : 'Your turn: roll') : `${names[s.turn]} is rolling`; },
+  mount: on3d(dice, flat)
+};
+function flat(el, api) {
     css('dice', CSS);
     let last = null, rolls = 0;
     const dice = [0, 1, 2, 3, 4].map(i => h('button', {class: 'dice-die', 'data-cur': 'die' + i, 'aria-label': 'die ' + (i + 1), onclick: () => { api.send({t: 'hold', i}); api.sfx('tap'); }}, Array.from({length: 9}, () => h('i'))));
@@ -84,5 +88,4 @@ export default {
       },
       frame() {}, destroy() {}
     };
-  }
-};
+}

@@ -1,9 +1,11 @@
 import {h, css} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {ladders} from '../table/play.js';
 
 export const LADDERS = {4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 99};
 export const SNAKES = {17: 7, 54: 34, 62: 19, 64: 60, 87: 24, 93: 73, 95: 75, 98: 79};
 // Centre of a square in a 1000x1000 board; 1 is bottom left and the rows zigzag. 0 is the waiting spot.
-function spot(n) {
+export function spot(n) {
   if (n < 1) return {x: 30, y: 970};
   const row = (n - 1) / 10 | 0, k = (n - 1) % 10, col = row % 2 ? 9 - k : k;
   return {x: col * 100 + 50, y: 950 - row * 100};
@@ -70,7 +72,9 @@ export default {
     if (s.turn !== seat) return `${names[s.turn]}'s roll${again ? ' again' : ''}`;
     return again ? 'A six! Roll again' : 'Your roll';
   },
-  mount(el, api) {
+  mount: on3d(ladders, flat)
+};
+function flat(el, api) {
     css('ladders', STYLE);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const board = drawBoard();
@@ -118,5 +122,4 @@ export default {
       },
       destroy() { root.remove(); }
     };
-  }
-};
+}

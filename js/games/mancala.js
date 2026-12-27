@@ -1,4 +1,6 @@
 import {h, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {mancala} from '../table/play.js';
 
 // pits 0-5 and store 6 belong to seat 0; pits 7-12 and store 13 to seat 1. Sowing runs upwards.
 const store = seat => seat * 7 + 6;
@@ -41,7 +43,9 @@ export default {
     if (s.turn !== seat) return `${names[s.turn]}'s turn`;
     return s.again ? 'Go again' : 'Your turn';
   },
-  mount(el, api) {
+  mount: on3d(mancala, flat)
+};
+function flat(el, api) {
     css('mancala', STYLE);
     const me = api.seat, you = 1 - me;
     let ply = null;
@@ -81,5 +85,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

@@ -31,8 +31,15 @@ export class Media {
   }
 }
 // Little sounds, made on the spot.
-const TONES = {tap: [[520, .05]], pop: [[380, .05], [620, .06]], good: [[523, .09], [659, .09], [784, .14]], bad: [[300, .12], [220, .18]], win: [[523, .1], [659, .1], [784, .1], [1047, .3]], tick: [[900, .02]]};
+const TONES = {tap: [[520, .05]], pop: [[380, .05], [620, .06]], good: [[523, .09], [659, .09], [784, .14]], bad: [[300, .12], [220, .18]], win: [[523, .1], [659, .1], [784, .1], [1047, .3]], tick: [[900, .02]], boom: [[120, .16], [70, .3], [50, .4]], roll: [[260, .03], [340, .03], [290, .03], [380, .04]], clack: [[760, .025], [420, .04]]};
 export const sound = {on: localStorage.getItem('nook:sound') !== '0', ac: null,
+  // A small smooch: a rising squeak and a soft pop.
+  kiss() {
+    if (!this.on) return; this.ac ??= new AudioContext(); const c = this.ac, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(1750, t + .13); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.11, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .17);
+    const n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * .07 | 0, c.sampleRate), d = b.getChannelData(0), f = c.createBiquadFilter(), q = c.createGain(); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+    n.buffer = b; f.type = 'bandpass'; f.frequency.value = 2300; q.gain.value = .32; n.connect(f).connect(q).connect(c.destination); n.start(t + .135);
+  },
   play(n) {
     if (!this.on || !TONES[n]) return;
     this.ac ??= new AudioContext(); let t = this.ac.currentTime;

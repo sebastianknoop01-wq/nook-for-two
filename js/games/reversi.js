@@ -1,4 +1,6 @@
 import {h, grid, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {reversi} from '../table/boards.js';
 
 const D = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 export function flips(board, r, c, who) {
@@ -56,7 +58,9 @@ export default {
     const turn = s.turn === seat ? 'Your turn' : `${names[s.turn]}'s turn`;
     return s.passed ? `${turn} (${names[1 - s.turn]} had to pass)` : turn;
   },
-  mount(el, api) {
+  mount: on3d(reversi, flat)
+};
+function flat(el, api) {
     css('reversi', STYLE);
     let ply = null;
     const board = grid(8, 8, {cls: 'reversi-board', onclick: (r, c) => api.send({r, c})});
@@ -81,5 +85,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

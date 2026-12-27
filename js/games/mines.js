@@ -1,11 +1,13 @@
 import {h, grid, css, shuffle, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {mines} from '../table/field.js';
 export const C = 16, R = 10, MINES = 24;
 export function around(i) {
   const r = Math.floor(i / C), c = i % C, out = [];
   for (let y = Math.max(0, r - 1); y <= Math.min(R - 1, r + 1); y++) for (let x = Math.max(0, c - 1); x <= Math.min(C - 1, c + 1); x++) if (x !== c || y !== r) out.push(y * C + x);
   return out;
 }
-const count = (s, i) => around(i).filter(j => s.mines.includes(j)).length;
+export const count = (s, i) => around(i).filter(j => s.mines.includes(j)).length;
 function reveal(s, i) {
   const todo = [i];
   while (todo.length) {
@@ -50,7 +52,9 @@ export default {
     else if (s.open.every((v, k) => v || s.mines.includes(k))) s.over = {winner: 'team', text: `Field cleared with ${s.hearts} heart${s.hearts > 1 ? 's' : ''} left`};
   },
   status(s) { return `${MINES - s.flags.filter(Boolean).length - (s.mines ? s.mines.filter(i => s.open[i]).length : 0)} mines unmarked`; },
-  mount(el, api) {
+  mount: on3d(mines, flat)
+};
+function flat(el, api) {
     css('mines', CSS);
     let opened = 0, hearts = 3;
     const board = grid(R, C, {cls: 'mines-grid', onclick: (r, c) => api.send({t: 'open', i: r * C + c})});
@@ -83,5 +87,4 @@ export default {
       },
       frame() {}, destroy() {}
     };
-  }
-};
+}

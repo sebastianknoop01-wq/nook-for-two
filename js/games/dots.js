@@ -1,4 +1,6 @@
 import {h, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {dots} from '../table/boards.js';
 
 const N = 6;
 // across[r][c]: 7 rows of 6 lines. down[r][c]: 6 rows of 7 lines.
@@ -40,7 +42,9 @@ export default {
     }
   },
   status(s, seat, names) { return s.over ? '' : s.turn === seat ? 'Your turn' : `${names[s.turn]}'s turn`; },
-  mount(el, api) {
+  mount: on3d(dots, flat)
+};
+function flat(el, api) {
     css('dots', STYLE);
     let ply = null, won = 0;
     const P = i => 40 + i * 80;
@@ -79,5 +83,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

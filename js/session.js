@@ -1,5 +1,5 @@
 // The shared world of a room and its rules. No DOM and no network, so Node can test it.
-export const newShared = () => ({rev: 0, seats: {}, names: ['', ''], score: {w: [0, 0], team: 0}, peek: null, game: null, saves: {}, round: 0, recent: []});
+export const newShared = () => ({rev: 0, seats: {}, names: ['', ''], score: {w: [0, 0], team: 0}, peek: null, game: null, saves: {}, round: 0, recent: [], mice: 1, kisses: 0});
 
 export class Session {
   constructor(shared, registry, rand = Math.random) { this.sh = shared; this.reg = registry; this.rand = rand; this.mod = null; this.modId = null; this.busy = false; this.solo = null; }
@@ -18,7 +18,7 @@ export class Session {
   ctx() { return {solo: this.solo, rand: this.rand, names: this.sh.names, first: this.sh.round % 2}; }
   async ready() {
     const id = this.sh.game?.id;
-    if (id && this.modId !== id) { this.mod = await this.reg.load(id); this.modId = id; }
+    if (id && this.modId !== id) { this.mod = await this.reg.load(id); this.modId = id; const g = this.sh.game; if (g?.id === id && this.mod.fits && !this.mod.fits(g.state)) g.state = this.mod.create(this.ctx()); } // a game left over from an older version starts again
   }
   stash() { const g = this.sh.game; if (g && this.reg.get(g.id)?.persistent) { this.sh.saves[g.id] = g.state; this.touch(); } }
   // Saves can be large: `_v` tells Differ when they really changed.
@@ -29,8 +29,8 @@ export class Session {
     try {
       const mod = await this.reg.load(id);
       this.stash();
-            this.mod = mod; this.modId = id; this.sh.round++;
-      const save = fresh ? null : this.sh.saves[id]; if (this.sh.saves[id]) { delete this.sh.saves[id]; this.touch(); } // a running game is its own save
+      this.mod = mod; this.modId = id; this.sh.round++;
+      const old = this.sh.saves[id], save = fresh || (old && mod.fits && !mod.fits(old)) ? null : old; if (this.sh.saves[id]) { delete this.sh.saves[id]; this.touch(); } // a running game is its own save
       const state = save || mod.create(this.ctx());
       if (save) mod.resume?.(state, this.ctx());
       this.sh.game = {id, n: this.sh.round, state, scored: false};
@@ -50,6 +50,8 @@ export class Session {
     else if (c.c === 'start') await this.start(c.id);
     else if (c.c === 'again' && g) await this.start(g.id, true);
     else if (c.c === 'lobby' && g) { this.stash(); this.sh.game = null; }
+    else if (c.c === 'mice') this.sh.mice = c.v ? 1 : 0;
+    else if (c.c === 'kiss') this.sh.kisses = (this.sh.kisses || 0) + 1;
     else if (c.c === 'zero') this.sh.score = {w: [0, 0], team: 0};
     else return;
     this.sh.rev++;

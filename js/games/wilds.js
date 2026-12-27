@@ -19,9 +19,12 @@ function fight(s, slot, kind, seats, foes, x = {}) {
 }
 const friendNear = (s, i, ctx) => both(s, ctx) && s.inb[1 - i] < 0 && fit(U(s, 1 - i)) && dist(s.p[0], s.p[1]) < NEAR;
 function wildFight(s, i, w, ctx) {
-  const seats = friendNear(s, i, ctx) ? [i, 1 - i] : [i], foes = [[make(w.sp, w.lv, w.i, w.g)]]; s.wild = s.wild.filter(q => q !== w);
-  if (seats.length > 1 && w.sp !== SKY.id) { const far = q => Math.hypot(q.x - w.x, q.zz - w.zz), q = s.wild.filter(q => far(q) < 14).sort((a, b) => far(a) - far(b))[0]; if (q) { s.wild = s.wild.filter(k => k !== q); foes.push([make(q.sp, q.lv, q.i, q.g)]); } else { const z = ZONES[w.zn] || ZONES[0]; foes.push([make(choose(z, ctx.rand, night(s.t)), Math.max(2, w.lv - 1), ++s.n)]); } }
-  fight(s, i, 'wild', seats, foes, {names: ctx.names, wit: .4});
+  s.wild = s.wild.filter(q => q !== w); fight(s, i, 'wild', [i], [[make(w.sp, w.lv, w.i, w.g)]], {names: ctx.names, wit: .4});
+}
+// When a partner joins a wild battle, a second wildling joins the other side.
+function another(s, b, ctx) {
+  const w = b.c.find(c => c.side === 1).team[0], far = q => Math.hypot(q.x - b.x, q.zz - b.z), q = s.wild.filter(q => far(q) < 14).sort((a, c) => far(a) - far(c))[0]; let m; if (q) { s.wild = s.wild.filter(k => k !== q); m = make(q.sp, q.lv, q.i, q.g); } else { const here = landAt(b.x, b.z).id, z = ZONES.find(z => z.land === here) || ZONES[0]; m = make(choose(z, ctx.rand, night(s.t)), Math.max(2, w.lv - 1), ++s.n); }
+  b.c.push({k: b.c.length, side: 1, own: -1, name: '', team: [m], cur: 0, up: {atk: 0, def: 0, spd: 0}, out: false, met: []}); for (const c of b.c) if (c.own >= 0) see(U(s, c.own), m.sp, 1);
 }
 function folkFight(s, i, f, ctx) {
   const pair = friendNear(s, i, ctx) && near(s, 1 - i, f, NEAR), seats = pair ? [i, 1 - i] : [i], again = s.beat[f.id], up = again ? Math.max(0, Math.max(...seats.map(k => top(U(s, k)))) - Math.max(...f.fight.map(q => q[1]))) : 0, list = [...f.fight, ...(pair && f.more ? [f.more] : [])].map(([sp, lv]) => make(sp, Math.min(50, lv + up + (pair ? 1 : 0)), ++s.n));
@@ -58,7 +61,9 @@ export default {
       if (a.k === 'do') { if (b.sel[i] || !waiting(s, b).includes(i)) return; const q = check(s, b, b.c.find(c => c.own === i), a.a); if (!q) return; b.sel[i] = q; const w = waiting(s, b); if (!w.length) turn(s, b, ctx); }
       else if (a.k === 'undo') { if (b.sel[i] && b.ph === 'pick') b.sel[i] = null; } else if (a.k === 'leave' && b.ph === 'end') leave(s, i); return;
     }
-    if (a.k === 'join') { const q = B(s, j); if (!q || q.kind === 'duel' || q.ph !== 'pick' || q.c.some(c => c.own === i) || !fit(u) || Math.hypot(p.x - q.x, p.z - q.z) > NEAR + 3) return; q.c.push({k: q.c.length, side: 0, own: i, name: ctx.names[i], team: null, cur: u.team.findIndex(m => m.hp > 0), up: {atk: 0, def: 0, spd: 0}, out: false, met: []}); s.inb[i] = s.inb[j]; s.p[i] = {...p, a: 'b'}; for (const c of q.c) if (c.side === 1) see(u, cur(s, q, c).sp, 1); return say(s, {k: 'join', seat: i}); }
+    if (a.k === 'join') { const q = B(s, j); if (!q || q.kind === 'duel' || q.ph !== 'pick' || q.c.some(c => c.own === i) || !fit(u) || Math.hypot(p.x - q.x, p.z - q.z) > NEAR + 3) return; q.c.push({k: q.c.length, side: 0, own: i, name: ctx.names[i], team: null, cur: u.team.findIndex(m => m.hp > 0), up: {atk: 0, def: 0, spd: 0}, out: false, met: []}); s.inb[i] = s.inb[j]; s.p[i] = {...p, a: 'b'}; for (const c of q.c) if (c.side === 1) see(u, cur(s, q, c).sp, 1); if (q.kind === 'wild' && q.c.filter(c => c.side === 1).length === 1 && q.c.find(c => c.side === 1).team[0].sp !== SKY.id) another(s, q, ctx); return say(s, {k: 'join', seat: i}); }
+    // Nothing starts by itself: you walk up to a wildling and press the button.
+    if (a.k === 'wild') { const w = Number.isInteger(a.id) && s.wild.find(q => q.i === a.id); if (w && fit(u) && !s.trade && dist(whereIs(w, s.t), p) < 4.6) wildFight(s, i, w, ctx); return; }
     if (a.k === 'talk') { const f = FOLK.find(q => q.id === a.id); if (f?.fight && near(s, i, f) && fit(u) && (!s.beat[f.id] || s.crest[4])) folkFight(s, i, f, ctx); return; }
     if (a.k === 'sky') { if (s.crest[4] && !u.sky && fit(u) && near(s, i, SKY, 6)) wildFight(s, i, {i: ++s.n, sp: SKY.id, lv: SKY.lv, g: 0, x: SKY.x, zz: SKY.z, zn: -1}, ctx); return; }
     if (a.k === 'camp') { const c = CAMPS.find(q => q.id === a.id); if (!c || !near(s, i, c, 5)) return; heal(u); u.camp = c.id; if (!u.lit.includes(c.id)) u.lit.push(c.id); return say(s, {k: 'rest', seat: i, id: c.id}); }
@@ -84,8 +89,7 @@ export default {
     for (const n of [0, 1]) { const b = s['b' + n]; if (!b) continue; // someone left mid-battle: their wildling carries on for them
       if (ctx.solo != null) { const j = 1 - ctx.solo; if (s.inb[j] === n) { if (b.ph === 'end') leave(s, j); else if (waiting(s, b).includes(j)) { const c = b.c.find(q => q.own === j); b.sel[j] = b.ph === 'next' ? {k: 'swap', i: (c.team || U(s, j).team).findIndex(m => m.hp > 0)} : think(s, b, c, ctx.rand, .7); if (!waiting(s, b).length) turn(s, b, ctx); } } }
       if (b.ph === 'end') { b.t ??= s.t; if (s.t - b.t > 90) for (const i of [0, 1]) if (s.inb[i] === n) leave(s, i); } }
-    if (Math.floor(s.t * 5) === Math.floor((s.t - dt) * 5)) return; roam(s, ctx);
-    for (const i of [0, 1]) { if (s.inb[i] >= 0 || ctx.solo != null && ctx.solo !== i || s.calm[i] > s.t || !fit(U(s, i)) || s.trade) continue; const w = s.wild.find(q => dist(whereIs(q, s.t), s.p[i]) < 1.35); if (w) wildFight(s, i, w, ctx); }
+    if (Math.floor(s.t * 5) !== Math.floor((s.t - dt) * 5)) roam(s, ctx);
   },
   status: (s, i, names) => { const u = U(s, i), b = B(s, i); return !u.team.length ? 'Choose your first wildling' : b ? b.ph === 'end' ? 'Battle over' : b.c.length && waiting(s, b).includes(i) ? 'Your move' : waiting(s, b).length ? `${names[1 - i]} is choosing` : 'Battle' : s.crest[4] ? (u.sky ? 'The Sky Lantern is lit' : 'Meet the Sky Lantern at the summit') : `${landAt(s.p[i].x, s.p[i].z).name}, ${crests(s)} of 4 lights`; },
   mount

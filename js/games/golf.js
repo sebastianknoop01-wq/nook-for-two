@@ -1,5 +1,8 @@
 import {css, canvas, clamp, Smooth, rr} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {golf} from '../table/field.js';
 const W = 960, H = 520, R = 9, CUP = 15, MAX = 10;
+export {MAX};
 // walls [x,y,w,h], ponds [x,y,rx,ry], sand likewise, bumps [x,y,r], mills [x,y,len,speed], movers [x,y,w,h,dx,dy,speed]
 export const HOLES = [
   {name: 'Warm-up', tee: [110, 260], cup: [840, 260], walls: [[450, 130, 24, 110], [450, 290, 24, 110]], sand: [[650, 150, 70, 34], [650, 380, 70, 34]]},
@@ -47,7 +50,9 @@ export default {
     if (s.balls.every(b => b.in)) { s.wait += dt; if (s.wait > 2.2) { s.balls.forEach((b, i) => s.card[i].push(b.n)); if (s.hole === HOLES.length - 1) { const [x, y] = s.card.map(c => c.reduce((p, q) => p + q, 0)); s.over = {winner: x === y ? 'draw' : x < y ? 0 : 1, text: `${x} strokes to ${y}.`}; } else start(s, s.hole + 1); } }
   },
   status(s, seat, n) { const b = s.balls[seat]; return `Hole ${s.hole + 1}, ${HOLES[s.hole].name}. ` + (b.in ? (s.balls[1 - seat].in ? 'Next hole coming up' : `Done in ${b.n}. Waiting for ${n[1 - seat]}`) : `Stroke ${b.n + 1}`); },
-  mount(el, api) {
+  mount: on3d(golf, flat)
+};
+function flat(el, api) {
     css('golf', '.stage canvas.golf{cursor:crosshair;box-shadow:0 20px 50px #0007}'); const cv = canvas(el, W, H); cv.el.classList.add('golf'); const sm = new Smooth(); let aim = null, S = null, prev = '';
     const vec = p => { const b = S.balls[api.seat]; return {x: (b.x - p.x) / 190, y: (b.y - p.y) / 190}; }, can = () => { const b = S?.balls[api.seat]; return b && !b.in && !b.vx && !b.vy && !S.over; };
     cv.el.addEventListener('pointerdown', e => { if (!can()) return; cv.el.setPointerCapture(e.pointerId); aim = cv.pos(e); }); cv.el.addEventListener('pointermove', e => { if (aim) aim = cv.pos(e); });
@@ -67,5 +72,4 @@ export default {
         g.font = '600 17px Figtree,sans-serif'; [0, 1].forEach(i => { const sum = s.card[i].reduce((p, q) => p + q, 0) + s.balls[i].n; g.fillStyle = '#12261fd0'; rr(g, 12 + i * 170, H - 40, 160, 29, 8); g.fill(); g.fillStyle = api.colors[i]; g.fillText(`${api.names[i]}: ${sum}`, 22 + i * 170, H - 19, 140); });
       }
     };
-  }
-};
+}

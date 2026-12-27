@@ -1,4 +1,6 @@
 import {h, grid, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {connect4} from '../table/boards.js';
 
 const W = 7, H = 6;
 function line(board, r, c) {
@@ -41,7 +43,9 @@ export default {
     else s.turn = 1 - seat;
   },
   status(s, seat, names) { return s.over ? '' : s.turn === seat ? 'Your turn' : `${names[s.turn]}'s turn`; },
-  mount(el, api) {
+  mount: on3d(connect4, flat)
+};
+function flat(el, api) {
     css('connect4', STYLE);
     let ply = null;
     const board = grid(H, W, {cls: 'connect4-board', onclick: (r, col) => api.send({col})});
@@ -63,5 +67,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

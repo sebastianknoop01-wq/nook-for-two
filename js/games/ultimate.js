@@ -1,4 +1,6 @@
 import {h, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {ultimate} from '../table/boards.js';
 
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const won = (cells, who) => LINES.some(l => l.every(i => cells[i] === who));
@@ -37,7 +39,9 @@ export default {
     if (s.turn !== seat) return `${names[s.turn]}'s turn`;
     return s.next === -1 ? 'Your turn: any open board' : 'Your turn';
   },
-  mount(el, api) {
+  mount: on3d(ultimate, flat)
+};
+function flat(el, api) {
     css('ultimate', STYLE);
     let ply = null;
     const mark = (p, cls = '') => h('span', {class: `ultimate-mark p${p} ${cls}`, style: {background: api.colors[p]}});
@@ -67,5 +71,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

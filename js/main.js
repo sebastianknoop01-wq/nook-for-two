@@ -1,4 +1,4 @@
-import {h} from './kit.js';
+import {h, readPad} from './kit.js';
 import {GAMES, CATS, registry} from './registry.js';
 import {Session, newShared, Differ, applyDiff} from './session.js';
 import {Net} from './net.js';
@@ -93,6 +93,7 @@ async function receive(m) {
       differ = new Differ(); await session.ready().catch(() => {}); flush();
     }
     sound.play('good'); toast(partner.name + ' is here.'); paint();
+    const kept = +store.getItem('nook:kept:' + code) || 0; if (kept) { store.removeItem('nook:kept:' + code); setTimeout(() => { net?.send({t: 'kiss', n: Math.min(kept, 999)}); command({c: 'kiss'}); kissFx(true); toast(`${kept === 1 ? 'The kiss' : `All ${kept} kisses`} you saved went to ${theirName()}.`); }, 2500); }
   }
   else if (m.t === 's' && !isHost()) { applyDiff(sh, m); paint(); }
   else if (m.t === 'cmd' && isHost() && partner) { try { await session.cmd(m.cmd, sh.seats[partner.uid]); } catch (e) { console.error(e); toast('That game could not be loaded. Try again.'); } flush(); }
@@ -101,6 +102,7 @@ async function receive(m) {
   else if (m.t === 'av' && partner) { partner.cam = !!m.cam; partner.mic = !!m.mic; paintMedia(); }
   else if (m.t === 'sig' && m.n === viewN) signalFn?.(m.d);
   else if (m.t === 'react') react(m.e, false);
+  else if (m.t === 'kiss') gotKiss(m.n);
 }
 async function command(cmd) {
   if (!online()) {
@@ -124,7 +126,7 @@ function startLoop() {
     if (ran && now - sent > 40) { sent = now; if (now - bump > 1000) { bump = now; sh.rev++; } flush(); }
   };
   setInterval(persist, 3000); addEventListener('pagehide', persist);
-  const tick = t => { const dt = Math.max(0, Math.min((t - lastFrame) / 1000, .1)); lastFrame = t; drawCursor(dt); if (view?.frame && sh.game?.n === viewN) { try { view.frame(sh.game.state, dt); } catch (e) { console.error(e); } } requestAnimationFrame(tick); };
+  const tick = t => { const dt = Math.max(0, Math.min((t - lastFrame) / 1000, .1)); lastFrame = t; drawCursor(dt); if (view?.frame && sh.game?.n === viewN) { try { view.frame(sh.game.state, dt); } catch (e) { console.error(e); } } padKiss(); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
 let savedRev = -1; function persist() { if (sh && sh.rev !== savedRev) { savedRev = sh.rev; write('nook:room:' + code, sh); } }
@@ -133,6 +135,7 @@ let savedRev = -1; function persist() { if (sh && sh.rev !== savedRev) { savedRe
 const ICON = {
   mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM6 11a6 6 0 0 0 12 0M12 17v4"/>', cam: '<path d="M3 7h12v10H3ZM15 11l6-4v10l-6-4"/>',
   layout: '<path d="M3 5h18v14H3ZM15 5v14"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9ZM17 9q2 3 0 6"/>', link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+  mouse: '<path d="M5 3L19 11.500L12.500 13L9.500 19.500Z"/>', nomouse: '<path d="M5 3L19 11.500L12.500 13L9.500 19.500ZM3 21L21 3"/>',
   heart: '<path d="M12 20S4 14.500 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.500-8 11-8 11Z"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -167,16 +170,19 @@ function build() {
   }), ui.empty);
   ui.lobby = h('section', {class: 'lobby', 'data-cur': 'lobby'}, h('header', {class: 'top'}, h('h1', {}, 'Pick something'), ui.look, ui.score), ui.invite, h('div', {class: 'bar'}, ui.tabs, search), ui.shelf);
   // game shell
+  const miceBtn = () => h('button', {class: 'btn ic mice', 'data-cur': 'b-mice', onclick: e => { e.currentTarget.blur(); command({c: 'mice', v: miceOn() ? 0 : 1}); }}, h('i'), h('span')), kissBtn = () => h('button', {class: 'btn ic kiss', 'data-cur': 'b-kiss', title: 'Send a kiss. Shortcut: K, or the View button on a controller', onclick: e => { e.currentTarget.blur(); kiss(); }}, h('i', {html: LIPS}), h('span', {}, 'Kiss'), h('b'));
+  ui.mice = [miceBtn(), miceBtn()]; ui.kiss = [kissBtn(), kissBtn()]; ui.lobby.querySelector('.top').append(ui.mice[0], ui.kiss[0]);
   ui.title = h('h2'); ui.status = h('div', {class: 'status', role: 'status'}); ui.gscore = h('div', {class: 'gscore'});
   ui.how = h('button', {class: 'btn', 'data-cur': 'b-how', onclick: () => { ui.howto.hidden = !ui.howto.hidden; }}, 'How to play');
   ui.howto = h('div', {class: 'howto', hidden: true, onclick: () => { ui.howto.hidden = true; }});
   ui.again = h('button', {class: 'btn', 'data-cur': 'b-again', onclick: () => { const g = registry.get(sh.game?.id); if (confirm(g?.persistent ? `Start ${g.title} over? This deletes everything you have both built in it.` : solo() ? 'Restart this game?' : 'Restart this game for both of you?')) command({c: 'again'}); }}, 'Restart');
   ui.stage = h('div', {class: 'stage', 'data-cur': 'stage'}); ui.over = h('div', {class: 'over', hidden: true}); ui.pause = h('div', {class: 'over', hidden: true});
-  ui.game = h('section', {class: 'game', hidden: true}, h('header', {class: 'gtop'}, h('button', {class: 'btn', 'data-cur': 'b-lobby', onclick: () => command({c: 'lobby'})}, 'Lobby'), ui.title, ui.status, ui.gscore, ui.side = h('button', {class: 'btn', hidden: true, title: 'Shortcut: Tab', onclick: e => { e.currentTarget.blur(); switchSide(); }}), ui.how, ui.again), h('div', {class: 'wrap'}, ui.stage, ui.howto, ui.over, ui.pause));
+  ui.game = h('section', {class: 'game', hidden: true}, h('header', {class: 'gtop'}, h('button', {class: 'btn', 'data-cur': 'b-lobby', onclick: () => command({c: 'lobby'})}, 'Lobby'), ui.title, ui.status, ui.gscore, ui.kiss[1], ui.mice[1], ui.side = h('button', {class: 'btn', hidden: true, title: 'Shortcut: Tab', onclick: e => { e.currentTarget.blur(); switchSide(); }}), ui.how, ui.again), h('div', {class: 'wrap'}, ui.stage, ui.howto, ui.over, ui.pause));
   ui.sheet = h('div', {class: 'sheet', hidden: true});
   $('room').replaceChildren(h('div', {class: 'main'}, ui.lobby, ui.game, ui.sheet), ui.rail);
   $('room').classList.toggle('pure', pure);
-  addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && solo() && !ui.side.hidden && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); switchSide(); } });
+  addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && solo() && !ui.side.hidden && !(/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.value)) { e.preventDefault(); switchSide(); } });
+  addEventListener('keydown', e => { if (e.code !== 'KeyK' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || registry.get(sh.game?.id)?.typing) return; kiss(); }, true);
   setLayout(); filter(); trackMouse();
 }
 function setLayout() {
@@ -214,6 +220,9 @@ function paint() {
   const mk = [s, partner?.name, partner?.cam, partner?.mic, media.cam, media.mic].join(); if (mk !== mediaKey) { mediaKey = mk; paintMedia(); }
   document.documentElement.style.setProperty('--them', COLORS[1 - ps]);
   ui.side.hidden = !solo() || registry.get(g?.id)?.single; const st = 'Play as ' + sh.names[1 - ps]; if (ui.side.textContent !== st) ui.side.textContent = st;
+  for (const b of ui.mice) { b.hidden = !both; const on = miceOn(), k = on + '|' + theirName(); if (b.k !== k) { b.k = k; b.classList.toggle('no', !on); b.firstChild.innerHTML = icon(on ? 'mouse' : 'nomouse'); b.children[1].textContent = on ? 'Mice on' : 'Mice off'; b.title = on ? 'You can see each other\'s mice. Click to hide both.' : 'Both mice are hidden. Click to show them.'; b.setAttribute('aria-pressed', on); } }
+  if (both && lastMice !== null && lastMice !== miceOn()) toast(miceOn() ? 'You can see each other\'s mice again.' : 'Both mice are hidden now.'); lastMice = both ? miceOn() : null;
+  for (const b of ui.kiss) { const n = String(sh.kisses || ''); if (b.lastChild.textContent !== n) b.lastChild.textContent = n; }
   ui.invite.hidden = both; const inGame = !!g; if (ui.game.hidden === inGame) { ui.game.hidden = !inGame; ui.lobby.hidden = inGame; }
   const [a, b] = sh.score.w, names = sh.names, sc = `${a}|${b}|${sh.score.team}|${names}|${both}`;
   if (ui.sc !== sc) { ui.sc = sc; for (const el of [ui.score, ui.gscore]) el.replaceChildren(...[0, 1].map(i => h('span', {style: {'--c': COLORS[i]}}, names[i] || '…', h('b', {}, sh.score.w[i]))), h('span', {style: {'--c': '#f2b35b'}}, 'Together', h('b', {}, sh.score.team))); }
@@ -255,13 +264,51 @@ async function paintGame(g, seat, live) {
   }, 900);
 }
 
+// ---------- kisses ----------
+const LIPS = '<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M2 20C12 8 20 2 26 3c3 .4 4.500 2 6 3.500C33.500 5 35 3.400 38 3c6-1 14 5 24 17-9 13-19 21-30 21S11 33 2 20Z" fill="#e2445c"/><path d="M2 20c10 1 16-3 23-3 3 0 5 1.500 7 1.500s4-1.500 7-1.500c7 0 13 4 23 3-10 5-17 7-23 7-3 0-5-1-7-1s-4 1-7 1c-6 0-13-2-23-7Z" fill="#8e1f35"/><path d="M14 13c4-4 8-6 11-6M40 34c4-1 8-3 11-6" stroke="#ff9aa8" stroke-width="3" stroke-linecap="round" fill="none"/></svg>';
+let kissAt = [-1e9, -1e9], padWas = false; // [mine, theirs]
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function kiss() {
+  const now = performance.now(); if (now - kissAt[0] < 550) return; kissAt[0] = now;
+  if (online()) { net.send({t: 'kiss'}); command({c: 'kiss'}); }
+  else if (pure) toast('A good practice kiss. Open a room to send a real one.');
+  else { const n = (+store.getItem('nook:kept:' + code) || 0) + 1; store.setItem('nook:kept:' + code, n); toast(`${n === 1 ? 'One kiss' : n + ' kisses'} saved. ${sh.names[1 - mySeat()] || 'Your partner'} gets ${n === 1 ? 'it' : 'them'} on arrival.`); }
+  kissFx(true);
+}
+function gotKiss(n) {
+  if (!partner) return; const now = performance.now(); if (now - kissAt[1] < 300) return; kissAt[1] = now; kissFx(false);
+  if (Number.isInteger(n) && n > 1) toast(`${partner.name} saved ${n} kisses for you.`); else if (Number.isInteger(n)) toast(`${partner.name} saved a kiss for you.`);
+}
+// A pair of lips flies from one camera to the other and leaves a mark. Two kisses at once bring the two pictures together.
+function kissFx(mine) {
+  const seen = el => { const r = el.getBoundingClientRect(); return r.width > 20 ? r : null; }, A = seen(mine ? ui.tS : ui.tO), B = seen(mine ? ui.tO : ui.tS), W = innerWidth, H = innerHeight;
+  const from = A ? [A.x + A.width / 2, A.y + A.height * .6] : mine ? [W / 2, H + 40] : [W / 2, -40], to = B ? [B.x + B.width / 2, B.y + B.height * .5] : [W / 2, H * .42], size = Math.min(150, W * .3);
+  try { view?.kiss?.(mine ? playSeat() : 1 - playSeat()); } catch (e) { console.error(e); }
+  if (online() && Math.abs(kissAt[0] - kissAt[1]) < 2600) { kissAt = [-1e9, performance.now()]; return together(); }
+  const mid = [Math.max(size, Math.min(W * .52, Math.min(from[0], to[0]) - W * .22)), (from[1] + to[1]) / 2], el = h('div', {class: 'lips', style: {width: size + 'px'}, html: LIPS}); $('fx').append(el); const at = (p, s, r) => `translate(${p[0] - size / 2}px,${p[1] - size * .35}px) scale(${s}) rotate(${r}deg)`;
+  const flight = calm() ? [{transform: at(to, .8, 0), opacity: 0}, {transform: at(to, .8, 0), opacity: 1}, {transform: at(to, .8, 0), opacity: 0}] : [{transform: at(from, .15, -20), opacity: 0}, {transform: at(from, .5, -12), opacity: 1, offset: .12}, {transform: at(mid, 1.5, 9), offset: .48, easing: 'ease-in'}, {transform: at(to, .8, -6), opacity: 1, offset: .86}, {transform: at(to, .62, -6), opacity: 0}];
+  el.animate(flight, {duration: 1250, easing: 'ease-out'}).onfinish = () => el.remove(); setTimeout(() => sound.kiss(), 420);
+  setTimeout(() => { hearts(to[0], to[1], 12); if (B) { const box = mine ? ui.tO : ui.tS, m = h('div', {class: 'mark', html: LIPS, style: {left: 18 + Math.random() * 44 + '%', top: 14 + Math.random() * 40 + '%', rotate: Math.random() * 50 - 25 + 'deg'}}); box.append(m); const L = box.querySelectorAll('.mark'); if (L.length > 6) L[0].remove(); setTimeout(() => m.remove(), 9000); } }, 1050);
+}
+function hearts(x, y, n) { if (calm()) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = 40 + Math.random() * 110, s = h('span', {class: 'heart', html: '<svg viewBox="0 0 24 24"><path d="M12 21S3 14 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 14 12 21 12 21Z"/></svg>', style: {left: x + 'px', top: y + 'px', color: ['#e2445c', '#ff8fa0', '#f2b35b', '#ef7a5f'][i % 4], width: 14 + Math.random() * 20 + 'px'}}); $('fx').append(s); s.animate([{transform: 'translate(-50%,-50%) scale(.2)', opacity: 1}, {transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 50}px) scale(1) rotate(${Math.random() * 80 - 40}deg)`, opacity: 0}], {duration: 1100 + Math.random() * 700, easing: 'cubic-bezier(.15,.7,.3,1)'}).onfinish = () => s.remove(); } }
+let kissing = null;
+function together() {
+  if (kissing) return; const face = (who, cls) => { const src = who.v, v = h('video', {autoplay: true, playsinline: true}); v.muted = true; v.srcObject = src.srcObject; v.play?.().catch(() => {}); return h('div', {class: 'face ' + cls + (who.on ? '' : ' nocam'), style: {'--c': COLORS[who.seat]}}, v, h('span', {}, (who.name || '?')[0].toUpperCase())); };
+  const s = mySeat(); kissing = h('div', {class: 'together'}, face({v: ui.self, on: media.cam, seat: s, name: me}, 'a'), face({v: ui.other, on: partner?.cam, seat: 1 - s, name: partner?.name}, 'b'), h('div', {class: 'lips', html: LIPS}), h('p', {}, 'At the very same time')); $('fx').append(kissing);
+  setTimeout(() => { sound.kiss(); hearts(innerWidth / 2, innerHeight / 2, 34); }, calm() ? 100 : 900); setTimeout(() => { kissing?.remove(); kissing = null; }, 3300);
+}
+function padKiss() { const p = readPad(), on = !!p?.b[8]; if (on && !padWas) kiss(); padWas = on; }
+
 // ---------- the other person's cursor ----------
+let lastMice = null; const miceOn = () => sh?.mice !== 0;
+// Mice hide when they are switched off, and while anybody is making a secret choice.
+const quiet = () => { if (!miceOn()) return true; const g = sh?.game; if (!g || viewN !== g.n || !view?.mod?.hush) return false; try { return !!view.mod.hush(g.state, mySeat()); } catch { return false; } };
 const cur = {k: null, x: 0, y: 0, px: null, py: null};
 function trackMouse() {
   cur.el = h('div', {class: 'cursor', hidden: true}, h('i', {html: '<svg viewBox="0 0 24 24"><path d="M4 2L20 12L12.500 13.500L9 21Z"/></svg>'}), h('b')); $('fx').append(cur.el);
-  let last = 0, timer = null, ev = null;
+  let last = 0, timer = null, ev = null, still = false;
   const push = () => {
-    timer = null; last = performance.now(); if (!ev) return net?.send({t: 'c', k: null});
+    timer = null; last = performance.now(); if (quiet()) { if (!still) { still = true; net?.send({t: 'c', k: null}); } return; } still = false; if (!ev) return net?.send({t: 'c', k: null});
     const t = ev.target instanceof Element ? ev.target : null;
     if (!t || t.closest('[data-secret]')) return net?.send({t: 'c', k: null});
     const e = t.closest('[data-cur]'); if (!e) return net?.send({t: 'c', k: null});
@@ -269,11 +316,11 @@ function trackMouse() {
   };
   const queue = e => { ev = e; timer ??= setTimeout(push, Math.max(0, 33 - (performance.now() - last))); };
   addEventListener('pointermove', queue, {passive: true, capture: true}); document.documentElement.addEventListener('pointerleave', () => queue(null));
-  addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('[data-secret]')) { queue(e); net?.send({t: 'click'}); } }, {passive: true, capture: true});
+  addEventListener('pointerdown', e => { if (e.target instanceof Element && !quiet() && !e.target.closest('[data-secret]')) { queue(e); net?.send({t: 'click'}); } }, {passive: true, capture: true});
 }
 let hot = null;
 function drawCursor(dt) {
-  const t = cur.k == null || !partner ? null : [...document.querySelectorAll(`[data-cur="${CSS.escape(String(cur.k))}"]`)].find(e => e.offsetParent !== null || e.getClientRects().length);
+  const t = cur.k == null || !partner || quiet() ? null : [...document.querySelectorAll(`[data-cur="${CSS.escape(String(cur.k))}"]`)].find(e => e.offsetParent !== null || e.getClientRects().length);
   const card = t?.closest('.card') || null, game = card && !ui.lobby.hidden ? registry.get(card.dataset.cur.slice(2)) : null;
   if (hot !== card) { hot?.classList.remove('hot'); card?.classList.add('hot'); hot = card; }
   const look = game ? `${partner.name} is looking at ${game.title}` : partner && !ui.lobby.hidden ? `${partner.name} is here` : ''; if (ui.look.textContent !== look) ui.look.textContent = look;

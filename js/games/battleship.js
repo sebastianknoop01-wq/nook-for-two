@@ -1,8 +1,10 @@
 import {h, grid, css, isInt, shuffle} from '../kit.js';
 
-export const SHIPS = [5, 4, 3, 3, 2];
+import {sea} from '../table/battleship.js';
+import {on3d} from '../table/table.js';
+export const SHIPS = [5, 4, 3, 3, 2], NAMES = ['Carrier', 'Battleship', 'Cruiser', 'Submarine', 'Destroyer'];
 // Cells of one ship, or null if it leaves the board.
-function cellsOf({r, c, vert}, len) {
+export function cellsOf({r, c, vert}, len) {
   if (!isInt(r, 0, 9) || !isInt(c, 0, 9) || (vert ? r : c) + len > 10) return null;
   return Array.from({length: len}, (_, i) => vert ? (r + i) * 10 + c : r * 10 + c + i);
 }
@@ -25,6 +27,7 @@ function toFleet(list) {
   const fleet = list.map((x, i) => x && typeof x === 'object' ? cellsOf({r: x.r, c: x.c, vert: !!x.vert}, SHIPS[i]) : null);
   return fleet.every(Boolean) && new Set(fleet.flat()).size === 17 ? fleet : null;
 }
+export const down = (fleet, shots) => fleet ? fleet.map((ship, i) => ship.every(x => shots[x]) ? i : -1).filter(i => i >= 0) : [];
 const sunk = (fleet, shots) => fleet.filter(ship => ship.every(x => shots[x]));
 
 const STYLE = `
@@ -48,7 +51,7 @@ const STYLE = `
 
 export default {
   // shots[n] are the shots fired at player n's sea.
-  create(ctx) { return {fleets: [null, null], shots: [Array(100).fill(0), Array(100).fill(0)], turn: ctx.first, last: null, ply: 0}; },
+  create(ctx) { return {fleets: [null, null], shots: [Array(100).fill(0), Array(100).fill(0)], turn: ctx.first, last: null, sank: null, ply: 0}; },
   act(s, a, seat) {
     if (s.over || !a || (seat !== 0 && seat !== 1)) return;
     if (a.t === 'ready') {
@@ -59,8 +62,9 @@ export default {
     const foe = 1 - seat;
     if (a.t !== 'fire' || seat !== s.turn || !s.fleets[0] || !s.fleets[1] || !isInt(a.i, 0, 99) || s.shots[foe][a.i]) return;
     s.shots[foe][a.i] = 1; s.ply++;
-    const hit = s.fleets[foe].some(ship => ship.includes(a.i));
-    s.last = {sea: foe, i: a.i, hit};
+    const k = s.fleets[foe].findIndex(ship => ship.includes(a.i)), hit = k >= 0;
+    s.last = {sea: foe, i: a.i, hit, sank: hit && s.fleets[foe][k].every(x => s.shots[foe][x]) ? k : -1};
+    if (s.last.sank >= 0) s.sank = {sea: foe, k, ply: s.ply};
     if (sunk(s.fleets[foe], s.shots[foe]).length === SHIPS.length) s.over = {winner: seat, text: 'Fleet sunk'};
     else if (!hit) s.turn = foe;
   },
@@ -68,10 +72,13 @@ export default {
     if (s.over) return '';
     if (!s.fleets[seat]) return 'Place your ships';
     if (!s.fleets[1 - seat]) return `Waiting for ${names[1 - seat]}`;
-    if (s.turn !== seat) return `${names[s.turn]} is aiming`;
-    return s.last?.hit ? 'Hit! Fire again' : 'Your shot';
+    const l = s.last, boom = l?.sank >= 0 ? NAMES[l.sank] : '';
+    if (s.turn !== seat) return boom ? `${names[s.turn]} sank your ${boom}! Still aiming` : l?.hit ? `${names[s.turn]} hit you and fires again` : `${names[s.turn]} is aiming`;
+    return boom ? `You sank the ${boom}! Fire again` : l?.hit ? 'Hit! Fire again' : 'Your shot';
   },
-  mount(el, api) {
+  mount: on3d(sea, flat)
+};
+function flat(el, api) {
     css('battleship', STYLE);
     const me = api.seat, foe = 1 - me;
     let state, placed = [], vert = false, ply = null;
@@ -114,7 +121,7 @@ export default {
       paint(own, mine, s.shots[me], me, true);
       paint(their, s.fleets[foe], s.shots[foe], foe, !!s.over);
       own.title.textContent = `Your fleet`;
-      their.title.textContent = `${api.names[foe]}'s sea` + (s.fleets[foe] ? `: ${sunk(s.fleets[foe], s.shots[foe]).length} of 5 sunk` : ': placing ships');
+      their.title.textContent = `${api.names[foe]}'s sea` + (s.fleets[foe] ? `: ${down(s.fleets[foe], s.shots[foe]).map(k => NAMES[k]).join(', ') || 'nothing'} sunk` : ': placing ships');
       for (const b of [turnBtn, randBtn, clearBtn, readyBtn]) b.hidden = !waiting;
       readyBtn.disabled = placed.length < SHIPS.length;
       turnBtn.textContent = vert ? 'Rotate (down)' : 'Rotate (across)';
@@ -130,5 +137,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

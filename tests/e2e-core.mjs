@@ -5,7 +5,7 @@ out('Ann sees Bo moving', await playing(a)); out('Bo sees Ann moving', await pla
 out('audio track is live both ways', (await Promise.all([a, b].map(p => p.page.evaluate(() => document.querySelector('.them video').srcObject.getAudioTracks()[0]?.readyState === 'live')))).every(Boolean));
 await a.page.hover('[data-cur="g-reversi"]'); await wait(700);
 out('Bo sees Ann\'s cursor on the same card', await b.page.evaluate(() => document.querySelector('[data-cur="g-reversi"]').classList.contains('hot')));
-await a.page.hover('[data-cur="g-escape"]'); await wait(600);
+await a.page.hover('[data-cur="g-wilds"]'); await wait(600); // a card both can see without scrolling
 out('cursor drawn', await b.page.evaluate(() => !document.querySelector('.cursor').hidden));
 await b.page.screenshot({path: SHOTS + '/lobby.png'});
 await a.page.click('[data-cur="g-connect4"] .open'); await b.page.waitForSelector('[data-cur="play"]'); await b.page.screenshot({path: SHOTS + '/sheet.png'});

@@ -27,6 +27,10 @@ test('persistent games come back after the lobby and after other games', async (
   const t = new Session(JSON.parse(JSON.stringify(s.sh)), reg); await t.ready();
   await t.cmd({c: 'act', n: t.sh.game.n, a: {}}, 0); assert.equal(t.sh.game.state.coins, 7);
 });
+test('a game left over from an older version starts again instead of breaking', async () => {
+  const old = s => { const sh = newShared(); sh.game = {id: 'new', n: 3, state: s, scored: false}; return new Session(sh, {get: () => ({}), load: async () => ({fits: s => 'lamp' in s, create: () => ({lamp: 1})})}); };
+  const a = old({at: 4}); await a.ready(); assert.deepEqual(a.sh.game.state, {lamp: 1}); const b = old({lamp: 9}); await b.ready(); assert.deepEqual(b.sh.game.state, {lamp: 9});
+});
 test('bad commands do nothing', async () => {
   const s = make(); for (const c of [null, 1, {}, {c: 'start', id: 'nope'}, {c: 'start', id: '__proto__'}, {c: 'act'}, {c: 'peek', id: 3}]) await s.cmd(c, 0);
   assert.equal(s.sh.game, null);
@@ -38,4 +42,9 @@ test('diffs rebuild the same world on the other side', async () => {
   delete s.sh.game.state.extra; await s.cmd({c: 'act', n: s.sh.game.n, a: {end: 1}}, 0); sync();
   assert.deepEqual(far, JSON.parse(JSON.stringify(s.sh))); assert.equal(d.make(s.sh), null);
   await s.cmd({c: 'lobby'}, 0); sync(); assert.equal(far.game, null);
+});
+test('the mice switch and the kiss counter are shared, and old rooms get them too', async () => {
+  const sh = Object.assign(newShared(), {names: ['a', 'b'], score: {w: [2, 1], team: 0}}), s = new Session(sh, {get: () => null});
+  assert.equal(sh.mice, 1); await s.cmd({c: 'mice', v: 0}, 1); assert.equal(sh.mice, 0); await s.cmd({c: 'mice', v: 1}, 0); assert.equal(sh.mice, 1);
+  const old = {...sh}; delete old.kisses; const t = new Session(Object.assign(newShared(), old), {get: () => null}); await t.cmd({c: 'kiss'}, 0); await t.cmd({c: 'kiss'}, 1); assert.equal(t.sh.kisses, 2);
 });

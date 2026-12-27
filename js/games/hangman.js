@@ -1,4 +1,5 @@
 import {h, css} from '../kit.js';
+import {candle} from '../table/play.js';
 const MAX = 7, ROUNDS = 4;
 export const tidy = v => {
   if (typeof v !== 'string' || v.length > 60) return null;
@@ -17,6 +18,11 @@ const CSS = `.hangman{width:100%;height:100%;display:flex;align-items:center;jus
 .hangman-keys button{height:7cqh;border:0;border-radius:8px;background:#f6ead4;color:#222;font-weight:700;font-size:3cqh;box-shadow:0 3px 0 #a8916a;cursor:pointer}
 .hangman-keys button.hit{background:#f2b35b}.hangman-keys button.miss{opacity:.25}
 .hangman-set{display:flex;gap:1cqw}.hangman-set input{width:34cqw}
+
+.hangman.lit{position:absolute;inset:0;z-index:2}.hangman.lit>div:first-child{display:none}.hangman.lit .hangman-side{position:absolute;right:3cqw;top:50%;transform:translateY(-50%);width:54cqw;padding:3.4cqh 2cqw;border-radius:22px;background:#0b1418c4;border:1px solid #f6ead41f;box-shadow:0 20px 60px #0008;gap:2.6cqh}
+.hangman.lit .hangman-word{min-height:12cqh}.hangman.lit .hangman-word b{width:3.3cqw;height:6.6cqh;display:grid;place-items:center;border:0;border-radius:7px;background:linear-gradient(#e9c791,#c99a5c);color:#2f1a0c!important;box-shadow:0 4px 0 #7a5128,0 8px 12px #0007;font:700 4.3cqh Georgia,serif}.hangman.lit .hangman-word b:empty,.hangman.lit .hangman-word b[data-e]{background:#1d2c33;box-shadow:inset 0 3px 8px #000a,0 0 0 1px #f6ead422}
+.hangman.lit .hangman-keys{grid-template-columns:repeat(9,5.2cqw)}.hangman.lit .hangman-keys button{background:linear-gradient(#fbf1dd,#e4d2ad)}.hangman.lit .hangman-keys button.hit{background:#f2b35b}
+@container (max-width:700px){.hangman.lit .hangman-side{top:auto;bottom:8px;transform:none;left:8px;right:8px;width:auto;padding:12px;gap:10px;font-size:15px}.hangman.lit .hangman-word b{width:22px;height:30px;font-size:19px}.hangman.lit .hangman-word{gap:8px 14px;min-height:40px}.hangman.lit .hangman-word span{gap:3px}.hangman.lit .hangman-keys{grid-template-columns:repeat(7,1fr);width:100%;gap:6px}.hangman.lit .hangman-keys button{height:40px;font-size:18px}.hangman.lit .hangman-set{gap:8px}.hangman.lit .hangman-set input{width:52cqw}}
 @media (prefers-reduced-motion:reduce){.hangman *{transition:none!important}}`;
 export default {
   create(ctx) { return {round: 0, setter: ctx.first, phase: 'set', phrase: '', guessed: [], wrong: 0, pts: [0, 0]}; },
@@ -62,7 +68,8 @@ export default {
     const next = h('button', {class: 'btn primary', 'data-cur': 'next', onclick: () => api.send({t: 'next'})}, 'Next round');
     const onKey = e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey && /^[a-z]$/i.test(e.key)) guess(e.key.toUpperCase()); };
     addEventListener('keydown', onKey);
-    el.append(h('div', {class: 'hangman'}, art, h('div', {class: 'hangman-side'}, info, word, form, pad, next)));
+    let T = null; try { T = candle(el, (W, H) => W < 700 ? {right: 0, bottom: 0, under: H * .56, top: 10} : {right: W * .56, left: 10, top: 30, bottom: 14}); art.style.visibility = 'hidden'; } catch (e) { el.replaceChildren(); }
+    const root = h('div', {class: 'hangman' + (T ? ' lit' : '')}, art, h('div', {class: 'hangman-side'}, info, word, form, pad, next)); el.append(root);
     return {
       update(s) {
         cur = s;
@@ -70,12 +77,12 @@ export default {
         if (sig === last) return;
         last = sig;
         const setter = s.setter === api.seat, top = 60 + s.wrong * 17;
-        wax.setAttribute('y', top); wax.setAttribute('height', 185 - top);
+        wax.setAttribute('y', top); wax.setAttribute('height', 185 - top); T?.set(s.wrong, MAX);
         flame.style.transform = `translate(50px,${top - 14}px) scale(${s.wrong >= MAX ? 0 : 1 - s.wrong * .07})`;
         info.textContent = `Round ${s.round + 1} of ${ROUNDS}. ${api.names[0]} ${s.pts[0]} : ${s.pts[1]} ${api.names[1]}. ${MAX - s.wrong} misses left.` +
           (s.phase === 'set' && !setter ? ` ${api.names[s.setter]} is choosing.` : '');
         const reveal = setter || s.phase === 'end';
-        word.replaceChildren(...s.phrase.split(' ').filter(Boolean).map(w => h('span', {}, [...w].map(c => h('b', {style: {color: s.guessed.includes(c) ? '' : '#9fb3a8'}}, reveal || s.guessed.includes(c) ? c : ' ')))));
+        word.replaceChildren(...s.phrase.split(' ').filter(Boolean).map(w => h('span', {}, [...w].map(c => h('b', {'data-e': !(reveal || s.guessed.includes(c)), style: {color: s.guessed.includes(c) ? '' : '#9fb3a8', opacity: reveal && !s.guessed.includes(c) ? .55 : 1}}, reveal || s.guessed.includes(c) ? c : ' ')))));
         form.style.display = s.phase === 'set' && setter ? '' : 'none';
         pad.style.display = s.phase === 'set' ? 'none' : '';
         next.style.display = s.phase === 'end' && !s.over ? '' : 'none';
@@ -85,7 +92,7 @@ export default {
           b.disabled = used || setter || s.phase !== 'guess';
         }
       },
-      frame() {}, destroy() { removeEventListener('keydown', onKey); }
+      frame(s, dt) { T?.frame(dt); }, kiss() { T?.kiss(); }, destroy() { removeEventListener('keydown', onKey); T?.destroy(); }
     };
   }
 };

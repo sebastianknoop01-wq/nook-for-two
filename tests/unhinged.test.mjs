@@ -1,0 +1,19 @@
+import {test} from 'node:test';
+import assert from 'node:assert';
+import {ctx} from './helpers.mjs';
+import g, {PROMPTS, ANSWERS, HAND, GOAL, GOBLIN, BLANKS, gaps} from '../js/games/unhinged.js';
+const start = c => { const s = g.create(c); g.act(s, {t: 'ok'}, 0, c); g.act(s, {t: 'ok'}, 1, c); return s; }, play = (s, seat, c) => g.act(s, {t: 'play', c: s.hands[seat].slice(0, gaps(s.line))}, seat, c);
+test('the cards are all different and every line has one or two gaps', () => { assert.equal(new Set(PROMPTS).size, PROMPTS.length); assert.equal(new Set(ANSWERS).size, ANSWERS.length); assert.ok(PROMPTS.length >= 60 && ANSWERS.length >= 200); PROMPTS.forEach((p, i) => assert.ok([1, 2].includes(gaps(i)), p)); assert.ok(ANSWERS.every(a => a.trim() === a && a.length < 80)); });
+test('nothing starts until both have said they are adults', () => { const c = ctx(), s = g.create(c); g.act(s, {t: 'ok'}, 0, c); assert.equal(s.phase, 'gate'); g.act(s, {t: 'ok'}, 1, c); assert.equal(s.phase, 'pick'); assert.deepEqual(s.hands.map(x => x.length), [HAND, HAND]); });
+test('a round: play, vote for somebody else, score, deal again', () => {
+  const c = ctx(), s = start(c); assert.ok(g.hush(s, 0)); play(s, 0, c); assert.equal(s.phase, 'pick'); play(s, 1, c); assert.equal(s.phase, 'vote'); g.act(s, {t: 'vote', v: 0}, 0, c); assert.equal(s.votes[0], null, 'not your own'); g.act(s, {t: 'vote', v: 1}, 0, c); g.act(s, {t: 'vote', v: 3}, 1, c);
+  assert.equal(s.phase, 'show'); assert.deepEqual(s.score, [0, 1, 1]); assert.ok(!g.hush(s, 0)); g.act(s, {t: 'next'}, 1, c); assert.equal(s.phase, 'pick'); assert.deepEqual(s.hands.map(x => x.length), [HAND, HAND]); assert.equal(s.round, 2);
+});
+test('own cards are limited and cleaned, the hand can be swapped once', () => {
+  const c = ctx(), s = start(c); const own = t => g.act(s, {t: 'play', c: Array(gaps(s.line)).fill(t)}, 0, c); own('   '); assert.equal(s.plays[0], null); own('x '.repeat(200)); assert.ok(s.plays[0][0].length <= 80); assert.equal(s.blanks[0], BLANKS - gaps(s.line)); const b = [...s.hands[1]]; g.act(s, {t: 'swap'}, 1, c); assert.ok(s.hands[1].every(v => !b.includes(v))); const d = [...s.hands[1]]; g.act(s, {t: 'swap'}, 1, c); assert.deepEqual(s.hands[1], d); s.blanks[1] = 0; g.act(s, {t: 'play', c: Array(gaps(s.line)).fill('hello')}, 1, c); assert.equal(s.plays[1], null);
+});
+test('whole games end, with every card in one place only', () => {
+  const ends = {}; for (let n = 0; n < 60; n++) { const c = ctx(n + 1), s = start(c); for (let k = 0; k < 60 && !s.over; k++) { play(s, 0, c); play(s, 1, c); const all = [...s.hands.flat(), ...s.plays.flat(), ...s.deck]; assert.equal(new Set(all).size, all.length); const fun = n % 3 / 2; for (const q of [0, 1]) g.act(s, {t: 'vote', v: c.rand() < fun ? 1 - q : 2 + (k & 1)}, q, c); assert.equal(s.phase, 'show'); if (!s.over) g.act(s, {t: 'next'}, 0, c); } assert.ok([0, 1, 'draw', 'lost'].includes(s.over?.winner)); ends[s.over.winner] = 1; assert.ok(s.score[2] <= GOBLIN + 1 && Math.max(s.score[0], s.score[1]) <= GOAL + 1); assert.deepEqual(JSON.parse(JSON.stringify(s)), s); } assert.ok(ends.lost);
+});
+test('alone, the empty chair plays and votes by itself', () => { for (const solo of [0, 1]) { const c = {...ctx(), solo}, s = g.create(c); g.act(s, {t: 'ok'}, solo, c); assert.equal(s.phase, 'pick'); play(s, solo, c); assert.equal(s.phase, 'vote'); g.act(s, {t: 'vote', v: 2}, solo, c); assert.equal(s.phase, 'show'); assert.notEqual(s.votes[1 - solo], 1 - solo); } });
+test('junk is ignored', () => { const c = ctx(), s = start(c), b = JSON.stringify(s); for (const a of [null, {}, 5, {t: 'play'}, {t: 'play', c: [999]}, {t: 'play', c: [null, null]}, {t: 'play', c: s.hands[1].slice(0, gaps(s.line))}, {t: 'play', c: s.hands[0]}, {t: 'vote', v: 1}, {t: 'next'}]) g.act(s, a, 0, c); assert.equal(JSON.stringify(s), b); });

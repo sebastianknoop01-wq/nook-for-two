@@ -1,4 +1,6 @@
 import {h, grid, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {chess} from '../table/chess.js';
 
 const N = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]], R = [[1,0],[-1,0],[0,1],[0,-1]], B = [[1,1],[1,-1],[-1,1],[-1,-1]], K = [...R, ...B];
 const on = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
@@ -89,7 +91,7 @@ function insufficient(b) {
   return rest.every(([q, shade]) => q[1] === 'B' && shade === rest[0][1]);
 }
 const posKey = p => [p.board.join(), p.turn, p.castle, p.ep >= 0 && legal(p).some(m => m.enpassant) ? p.ep : -1].join('|');
-const seatOf = (s, t) => t === 'w' ? s.white : 1 - s.white;
+export const seatOf = (s, t) => t === 'w' ? s.white : 1 - s.white;
 
 function judge(s) {
   const key = posKey(s);
@@ -101,7 +103,7 @@ function judge(s) {
 }
 
 const GLYPH = {K: '\u265A', Q: '\u265B', R: '\u265C', B: '\u265D', N: '\u265E', P: '\u265F'};
-const NAME = {K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn'};
+export const NAME = {K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn'};
 const STYLE = `
 .chess{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:2cqw;color:#f6ead4}
 .chess-frame{padding:10px;border-radius:12px;background:linear-gradient(135deg,#6b4428,#3f2716);box-shadow:0 18px 40px #0008}
@@ -142,7 +144,9 @@ export default {
     const t = seatOf(s, s.turn), check = inCheck(s) ? ' (check)' : '';
     return (t === seat ? 'Your turn' : `${names[t]} is thinking`) + check;
   },
-  mount(el, api) {
+  mount: on3d(chess, flat)
+};
+function flat(el, api) {
     css('chess', STYLE);
     let state, sel = -1, ply = null, pending = null, armed = false;
     const mine = () => state && !state.over && seatOf(state, state.turn) === api.seat;
@@ -196,5 +200,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}

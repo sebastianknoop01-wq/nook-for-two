@@ -1,4 +1,6 @@
 import {h, grid, css, isInt} from '../kit.js';
+import {on3d} from '../table/table.js';
+import {gomoku} from '../table/boards.js';
 
 const N = 15;
 function line(board, r, c) {
@@ -40,7 +42,9 @@ export default {
     else s.turn = 1 - seat;
   },
   status(s, seat, names) { return s.over ? '' : s.turn === seat ? 'Your turn' : `${names[s.turn]}'s turn`; },
-  mount(el, api) {
+  mount: on3d(gomoku, flat)
+};
+function flat(el, api) {
     css('gomoku', STYLE);
     let ply = null;
     const board = grid(N, N, {cls: 'gomoku-board', onclick: (r, c) => api.send({r, c})});
@@ -63,5 +67,4 @@ export default {
       frame() {},
       destroy() { root.remove(); }
     };
-  }
-};
+}
